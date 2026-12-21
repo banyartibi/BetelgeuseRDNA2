@@ -15,7 +15,9 @@
 #include <string>
 #include <vector>
 
-#if defined(__has_include) && __has_include(<cuda_runtime.h>)
+#if defined(GGML_USE_HIP)
+#include "moe-gpu-compat.h"
+#elif defined(__has_include) && __has_include(<cuda_runtime.h>)
 #include <cuda_runtime.h>
 #else
 // host-only translation units that include this header transitively

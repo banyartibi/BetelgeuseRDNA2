@@ -5,7 +5,7 @@
 #include "llama-model.h"
 #include "llama-moe-cache.h"
 
-#ifdef GGML_USE_CUDA
+#if defined(GGML_USE_CUDA) && !defined(GGML_USE_HIP) // CUDA-only Betelgeuse path
 #include "qsa-host-store.h"
 #endif
 
@@ -75,7 +75,7 @@ bel_memory_ledger bel_memory_governor::snapshot(
         }
         if (const auto * hyb = dynamic_cast<const llama_memory_hybrid *>(memory)) {
             ledger.kv_logical_cells = hyb->get_kv_size();
-#ifdef GGML_USE_CUDA
+#if defined(GGML_USE_CUDA) && !defined(GGML_USE_HIP) // CUDA-only Betelgeuse path
             if (const auto * store = hyb->get_host_store()) {
                 const auto st = store->statistics();
                 ledger.kv_gpu_mapped_bytes = st.gpu_hot_bytes + st.gpu_work_bytes;
@@ -167,7 +167,7 @@ bel_governor_action bel_memory_governor::ensure_for_batch(
         }
     }
 
-#ifdef GGML_USE_CUDA
+#if defined(GGML_USE_CUDA) && !defined(GGML_USE_HIP) // CUDA-only Betelgeuse path
     auto * hyb = dynamic_cast<llama_memory_hybrid *>(memory);
     qsa_host::store * store = hyb ? hyb->get_host_store() : nullptr;
     if (!store || !store->direct()) {

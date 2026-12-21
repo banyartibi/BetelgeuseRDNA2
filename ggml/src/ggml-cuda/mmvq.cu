@@ -1217,8 +1217,8 @@ static __global__ void mul_mat_vec_q_moe_sparse(
         const uint32_t ch1  = p1 - tok1 * nchannels_dst;
         const int32_t id0 = p0 < total_pairs ? ids[ch0 + tok0 * ids_stride] : -1;
         const int32_t id1 = p1 < total_pairs ? ids[ch1 + tok1 * ids_stride] : -1;
-        const uint32_t m0 = __ballot_sync(0xffffffffu, id0 >= 0);
-        const uint32_t m1 = __ballot_sync(0xffffffffu, id1 >= 0);
+        const uint32_t m0 = (uint32_t) ggml_cuda_ballot(id0 >= 0);
+        const uint32_t m1 = (uint32_t) ggml_cuda_ballot(id1 >= 0);
         const int c0 = __popc(m0);
         const int c1 = __popc(m1);
         if (id0 >= 0) {

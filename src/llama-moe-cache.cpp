@@ -14,7 +14,7 @@
 #ifndef _WIN32
 #include <fcntl.h>
 #endif
-#ifdef GGML_USE_CUDA
+#if defined(GGML_USE_CUDA) && !defined(GGML_USE_HIP) // CUDA-only Betelgeuse path
 #include "moe-pull.h"
 #include <cuda_runtime_api.h>
 #endif
@@ -393,7 +393,7 @@ struct llama_moe_cache::impl {
         int32_t max_slots = 0;
         int32_t max_cold_layer = 0;
         moe_cache_lru lru;
-#ifdef GGML_USE_CUDA
+#if defined(GGML_USE_CUDA) && !defined(GGML_USE_HIP) // CUDA-only Betelgeuse path
         ggml_backend_buffer_ptr directory;
 #endif
         std::vector<std::vector<int32_t>> canonical_slots;
@@ -420,7 +420,7 @@ struct llama_moe_cache::impl {
         uint64_t telemetry_cpu_misses = 0;
         uint64_t telemetry_h2d_bytes = 0;
         uint64_t telemetry_exposed_wait_us = 0;
-#ifdef GGML_USE_CUDA
+#if defined(GGML_USE_CUDA) && !defined(GGML_USE_HIP) // CUDA-only Betelgeuse path
         moe_pull_layer pull{};
         ggml_cuda_custom_dispatch dispatch{};
 #endif
@@ -614,7 +614,7 @@ struct llama_moe_cache::impl {
         }
         void wait_slot(const device & d, void * ev, uint8_t & busy, size_t * waits = nullptr) const {
             if (!busy) return;
-#ifdef GGML_USE_CUDA
+#if defined(GGML_USE_CUDA) && !defined(GGML_USE_HIP) // CUDA-only Betelgeuse path
             if (ev != nullptr) {
                 if (waits && cudaEventQuery((cudaEvent_t) ev) == cudaErrorNotReady) {
                     (*waits)++;
@@ -629,7 +629,7 @@ struct llama_moe_cache::impl {
             busy = 0;
         }
         void record_slot(const device & d, void * ev, uint8_t & busy, bool use_copy_stream) const {
-#ifdef GGML_USE_CUDA
+#if defined(GGML_USE_CUDA) && !defined(GGML_USE_HIP) // CUDA-only Betelgeuse path
             if (ev != nullptr && d.stream_record != nullptr) {
                 d.stream_record(d.backend, ev, use_copy_stream);
                 busy = 1;
@@ -643,7 +643,7 @@ struct llama_moe_cache::impl {
             busy = 0;
         }
         int32_t victim() const {
-#ifdef GGML_USE_CUDA
+#if defined(GGML_USE_CUDA) && !defined(GGML_USE_HIP) // CUDA-only Betelgeuse path
             int32_t s = tier1_head;
             for (int probe = 0; probe < 8 && s >= 0; ++probe, s = tier1_next[s]) {
                 if (!tier1_busy[s] || (tier1_ev[s] != nullptr && cudaEventQuery((cudaEvent_t) tier1_ev[s]) == cudaSuccess)) {
@@ -654,7 +654,7 @@ struct llama_moe_cache::impl {
             return tier1_head;
         }
         void release_events() {
-#ifdef GGML_USE_CUDA
+#if defined(GGML_USE_CUDA) && !defined(GGML_USE_HIP) // CUDA-only Betelgeuse path
             for (size_t s = 0; s < stage_ev.size(); ++s) {
                 if (stage_ev[s]) {
                     cudaEventSynchronize((cudaEvent_t) stage_ev[s]);
@@ -744,7 +744,7 @@ struct llama_moe_cache::impl {
             n_expert_used(model.hparams.n_expert_used_max()), no_alloc(no_alloc), layers(model.layers.size()), cpu_share(std::clamp(cpu_share, 0.0f, 1.0f)) {
         const char * layout = std::getenv("BEL_EXPERT_LAYOUT");
         fixed_layout = model.arch == LLM_ARCH_QWEN4EXP && layout && *layout;
-#ifdef GGML_USE_CUDA
+#if defined(GGML_USE_CUDA) && !defined(GGML_USE_HIP) // CUDA-only Betelgeuse path
         const char * pull = std::getenv("BEL_EXPERT_PULL");
         device_pull = fixed_layout && pull && !std::strcmp(pull, "1");
 #endif
@@ -1417,7 +1417,7 @@ struct llama_moe_cache::impl {
                     }
                 }
             }
-#ifdef GGML_USE_CUDA
+#if defined(GGML_USE_CUDA) && !defined(GGML_USE_HIP) // CUDA-only Betelgeuse path
             if (device_pull) {
                 moe_pull_state state = {};
                 state.next = fixed;
@@ -1496,7 +1496,7 @@ struct llama_moe_cache::impl {
             buf_host_size += ggml_backend_buffer_get_size(sel_back.stage_buf.get());
             sel_back.stage_ev.assign(n_stage, nullptr);
             sel_back.stage_busy.assign(n_stage, 0);
-#ifdef GGML_USE_CUDA
+#if defined(GGML_USE_CUDA) && !defined(GGML_USE_HIP) // CUDA-only Betelgeuse path
             for (size_t s = 0; s < n_stage; ++s) {
                 cudaEvent_t ev = nullptr;
                 if (cudaEventCreateWithFlags(&ev, cudaEventDisableTiming) != cudaSuccess) {
@@ -1597,7 +1597,7 @@ struct llama_moe_cache::impl {
                     for (size_t s = 0; s < cap_slots; ++s) {
                         sel_back.tier1_prev[s] = (int32_t) s - 1;
                         sel_back.tier1_next[s] = s + 1 < cap_slots ? (int32_t) s + 1 : -1;
-#ifdef GGML_USE_CUDA
+#if defined(GGML_USE_CUDA) && !defined(GGML_USE_HIP) // CUDA-only Betelgeuse path
                         cudaEvent_t ev = nullptr;
                         if (cudaEventCreateWithFlags(&ev, cudaEventDisableTiming) != cudaSuccess) {
                             throw std::runtime_error("cannot create Tier-1 event");
@@ -1752,7 +1752,7 @@ struct llama_moe_cache::impl {
             pf_cv.notify_one();
             pf_thread.join();
         }
-#ifdef GGML_USE_CUDA
+#if defined(GGML_USE_CUDA) && !defined(GGML_USE_HIP) // CUDA-only Betelgeuse path
         if (device_pull && telemetry_enabled) {
             for (auto & g : groups) {
                 if (!g.directory) continue;
@@ -2940,7 +2940,7 @@ llama_moe_cache_lookup llama_moe_cache::build_lookup(const llm_graph_context & g
     if (!ggml_is_contiguous(ids)) {
         ids = ggml_cont(ctx0, ids);
     }
-#ifdef GGML_USE_CUDA
+#if defined(GGML_USE_CUDA) && !defined(GGML_USE_HIP) // CUDA-only Betelgeuse path
     if (pimpl->device_pull) {
         ggml_tensor * args[] = { ids };
         auto * slots = ggml_custom_4d(ctx0, GGML_TYPE_I32, ids->ne[0], ids->ne[1], 1, 1, args, 1,

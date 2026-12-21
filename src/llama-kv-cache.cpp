@@ -5,7 +5,7 @@
 #include "llama-model.h"
 #include "llama-context.h"
 
-#ifdef GGML_USE_CUDA
+#if defined(GGML_USE_CUDA) && !defined(GGML_USE_HIP) // CUDA-only Betelgeuse path
 #include "qsa-host-store.h"
 #endif
 
@@ -431,7 +431,7 @@ void llama_kv_cache::init_rotation(const char * name_tag) {
 }
 
 void llama_kv_cache::clear(bool data) {
-#ifdef GGML_USE_CUDA
+#if defined(GGML_USE_CUDA) && !defined(GGML_USE_HIP) // CUDA-only Betelgeuse path
     if (host_store) {
         for (uint32_t il = 0; il < layers.size(); ++il) {
             host_store->seq_rm(il, 0, get_size());
@@ -1361,7 +1361,7 @@ std::vector<uint32_t> llama_kv_cache::host_cells_to_release(llama_seq_id seq_id,
 }
 
 void llama_kv_cache::host_store_prepare_cells(const std::vector<uint32_t> & cells) {
-#ifdef GGML_USE_CUDA
+#if defined(GGML_USE_CUDA) && !defined(GGML_USE_HIP) // CUDA-only Betelgeuse path
     if (!host_store || cells.empty()) return;
     for (uint32_t layer = 0; layer < layers.size(); ++layer) {
         for (size_t i = 0; i < cells.size();) {
@@ -1381,7 +1381,7 @@ void llama_kv_cache::host_store_prepare_cells(const std::vector<uint32_t> & cell
 }
 
 void llama_kv_cache::host_store_remove_cells(const std::vector<uint32_t> & cells) {
-#ifdef GGML_USE_CUDA
+#if defined(GGML_USE_CUDA) && !defined(GGML_USE_HIP) // CUDA-only Betelgeuse path
     if (!host_store || cells.empty()) return;
     for (uint32_t layer = 0; layer < layers.size(); ++layer) {
         for (size_t i = 0; i < cells.size();) {

@@ -11,7 +11,7 @@
 #include "moe-platform.h"
 #include "moe-uring.h"
 
-#include <cuda_runtime.h>
+#include "moe-gpu-compat.h"
 
 #include <algorithm>
 #include <cerrno>

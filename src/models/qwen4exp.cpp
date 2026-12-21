@@ -5,7 +5,7 @@
 #include "llama-moe-cache.h"
 #include "moe_prof.h"
 
-#ifdef GGML_USE_CUDA
+#if defined(GGML_USE_CUDA) && !defined(GGML_USE_HIP) // CUDA-only Betelgeuse path
 #include "qsa-host-store.h"
 #include "../../ggml/src/ggml-cuda/custom-dispatch.h"
 #endif
@@ -1040,7 +1040,7 @@ ggml_tensor * llama_model_qwen4exp::graph::build_qsa_sel(
     return sel;
 }
 
-#ifdef GGML_USE_CUDA
+#if defined(GGML_USE_CUDA) && !defined(GGML_USE_HIP) // CUDA-only Betelgeuse path
 static int32_t qwen4_host_op_param(const ggml_tensor * tensor, uint32_t index) {
     int32_t value;
     std::memcpy(&value, &tensor->op_params[GGML_INTERNAL_OP_PARAMS + index], sizeof(value));
@@ -1410,7 +1410,7 @@ ggml_tensor * llama_model_qwen4exp::graph::build_attn_qsa(
 
     ggml_tensor * cur;
     if (sel->type == GGML_TYPE_I32) {
-#ifdef GGML_USE_CUDA
+#if defined(GGML_USE_CUDA) && !defined(GGML_USE_HIP) // CUDA-only Betelgeuse path
         // FAST dense tiles (512 queries, physical-cell columns, bitmap selector)
         // for bounded contexts; adaptive compact tiles above that bound keep
         // workspace independent of context size (LONG profile).

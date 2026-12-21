@@ -4,7 +4,7 @@
 #include "llama-model.h"
 #include "llama-context.h"
 
-#ifdef GGML_USE_CUDA
+#if defined(GGML_USE_CUDA) && !defined(GGML_USE_HIP) // CUDA-only Betelgeuse path
 #include "qsa-host-store.h"
 #endif
 
@@ -92,7 +92,7 @@ llama_memory_hybrid::llama_memory_hybrid(
     )) {
     if (!host_attn) return;
 
-#ifdef GGML_USE_CUDA
+#if defined(GGML_USE_CUDA) && !defined(GGML_USE_HIP) // CUDA-only Betelgeuse path
     const auto layer_ids = mem_attn->get_layer_ids();
     if (layer_ids.empty() || !host_budget || !kv_size) throw std::invalid_argument("invalid QSA host store geometry");
     const size_t k_row_bytes = ggml_row_size(type_k, hparams.n_embd_k_gqa(layer_ids.front()));
@@ -254,7 +254,7 @@ llama_memory_hybrid::llama_memory_hybrid(
 }
 
 llama_memory_hybrid::~llama_memory_hybrid() {
-#ifdef GGML_USE_CUDA
+#if defined(GGML_USE_CUDA) && !defined(GGML_USE_HIP) // CUDA-only Betelgeuse path
     if (host_store) {
         const auto stats = host_store->statistics();
         const double hit_rate = stats.block_hits + stats.block_misses == 0 ? 0.0 :

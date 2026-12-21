@@ -87,6 +87,17 @@ if (GGML_CUDA)
     if (CMAKE_SYSTEM_NAME STREQUAL "Linux")
         target_link_libraries(llama PRIVATE uring)
     endif()
+elseif (GGML_HIP)
+    # ROCm/HIP: only the host-side pager is built (through moe-gpu-compat.h).
+    # The CUDA-only MoE doorbell/predictor/pull kernels and the QSA host store
+    # are compiled out via GGML_USE_HIP guards; the generic ggml-hip path runs.
+    find_package(hip REQUIRED)
+    # ggml-hip only defines GGML_USE_HIP in its own directory scope
+    target_compile_definitions(llama PRIVATE GGML_USE_HIP __HIP_PLATFORM_AMD__)
+    target_link_libraries(llama PRIVATE hip::host)
+    if (CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        target_link_libraries(llama PRIVATE uring)
+    endif()
 endif()
 option(LLAMA_INKLING_MARLIN "Build the experimental Inkling SM86 Marlin bridge" OFF)
 if (LLAMA_INKLING_MARLIN)
