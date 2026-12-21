@@ -6,7 +6,9 @@
 
 #if defined(GGML_USE_HIP)
 
-#include <hip/hip_runtime.h>
+// Host-only API header: <hip/hip_runtime.h> defines __noinline__ etc. as macros, which breaks
+// libstdc++ >= 16 (<format>/<chrono> use [[__gnu__::__noinline__]]) in host C++ translation units.
+#include <hip/hip_runtime_api.h>
 
 #define cudaError_t               hipError_t
 #define cudaSuccess               hipSuccess

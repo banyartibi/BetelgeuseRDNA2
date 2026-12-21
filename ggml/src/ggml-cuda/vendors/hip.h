@@ -166,7 +166,9 @@ typedef uint64_t ggml_cuda_thread_mask_t;
 #define CUBLAS_STATUS_INTERNAL_ERROR HIPBLAS_STATUS_INTERNAL_ERROR
 #define CUBLAS_STATUS_NOT_SUPPORTED HIPBLAS_STATUS_NOT_SUPPORTED
 
-#if HIP_VERSION >= 60500000
+// hipBLAS >= 3 (ROCm 7 API) dropped hipblasDatatype_t. Distributions may pair it with an older HIP
+// runtime (e.g. Debian: HIP 6.4 + hipBLAS 3.2), so test the hipBLAS version as well.
+#if HIP_VERSION >= 60500000 || (defined(hipblasVersionMajor) && hipblasVersionMajor >= 3)
 #define CUBLAS_COMPUTE_16F HIPBLAS_COMPUTE_16F
 #define CUBLAS_COMPUTE_32F HIPBLAS_COMPUTE_32F
 #define CUBLAS_COMPUTE_32F_FAST_16F HIPBLAS_COMPUTE_32F_FAST_16F
