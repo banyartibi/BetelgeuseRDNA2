@@ -115,7 +115,7 @@ static void run_shape(int rows, int k, std::mt19937 & rng) {
     const bool zv_ok = max_words + 3 <= u32(MT::scr_words) && mt_min_length >= 5;
 
     // ---- buffers ---------------------------------------------------------------------------------------
-    const int max_batch = 64;
+    const int max_batch = 256;
     float * x_dev, * y_dev, * parts, * partial;
     activation * q_dev;
     uint4 * panel, * b_s8;
@@ -177,17 +177,25 @@ static void run_shape(int rows, int k, std::mt19937 & rng) {
                 gemv_mt(packed, q_dev, y_dev, partial, rows, k, 0);
                 fetch(); report("gemv (dp4a)", batch, rel_err(y, ref), 1e-4);
             }
-            if (batch >= 2 && batch <= 16) {
+            if (batch >= (GLIMMER_HIP ? 1 : 2)) {
                 if (zv_ok) {
+                    quantize_verify(x_dev, q_dev, batch, kg, 0);
                     zip_verify(packed, q_dev, parts, y_dev, rows, k, batch, rows, 0);
                     fetch(); report("zip_verify split-K", batch, rel_err(y, ref), 1e-4);
                     zip_verify(packed, q_dev, nullptr, y_dev, rows, k, batch, rows, 0);
                     fetch(); report("zip_verify single", batch, rel_err(y, ref), 1e-4);
+#if GLIMMER_HIP
+                    panel_verify(panel, meta, q_dev, parts, y_dev, rows, k, batch, rows, 0);
+                    fetch(); report("panel_verify split-K", batch, rel_err(y, ref), 1e-4);
+                    panel_verify(panel, meta, q_dev, nullptr, y_dev, rows, k, batch, rows, 0);
+                    fetch(); report("panel_verify single", batch, rel_err(y, ref), 1e-4);
+#endif
                 } else {
                     printf("  zip_verify skipped (payload exceeds scratch, engine falls back to verify_mm)\n");
                 }
             }
             if (batch >= 2) {
+                quantize<<<batch * kg, 256>>>(x_dev, q_dev, batch * k); // back to the generic layout
                 verify_mm<16, false><<<dim3(rows / 64, (batch + 15) / 16), 128>>>(panel, meta, q_dev, y_dev, kg, batch, rows);
                 fetch(); report("verify_mm", batch, rel_err(y, ref), 1e-4);
                 verify_mm<16, true><<<dim3(rows / 64, (batch + 15) / 16, kg), 128>>>(panel, meta, q_dev, parts, kg, batch, rows);
@@ -227,7 +235,7 @@ static void run_shape(int rows, int k, std::mt19937 & rng) {
             report("zip_s8_gemm (prefill)", batch, rel_err(y, ref), 1e-4);
         }
     };
-    for (int batch : {1, 2, 3, 8, 13, 16, 24, 47, 48, 64}) run(batch);
+    for (int batch : {1, 2, 3, 8, 13, 16, 24, 31, 47, 48, 64, 130, 200}) run(batch);
 
     CU(cudaFree(raw)); CU(cudaFree(check)); CU(cudaFree(packed)); CU(cudaFree(cursor));
     CU(cudaFree(x_dev)); CU(cudaFree(y_dev)); CU(cudaFree(parts)); CU(cudaFree(partial));

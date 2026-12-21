@@ -124,6 +124,18 @@
 #ifndef cudaEventCreateWithFlags
 #define cudaEventCreateWithFlags hipEventCreateWithFlags
 #endif
+#ifndef cudaEventCreate
+#define cudaEventCreate hipEventCreate
+#endif
+#ifndef cudaEventSynchronize
+#define cudaEventSynchronize hipEventSynchronize
+#endif
+#ifndef cudaEventElapsedTime
+#define cudaEventElapsedTime hipEventElapsedTime
+#endif
+#ifndef cudaEventQuery
+#define cudaEventQuery hipEventQuery
+#endif
 #ifndef cudaEventDestroy
 #define cudaEventDestroy hipEventDestroy
 #endif

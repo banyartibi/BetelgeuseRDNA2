@@ -213,8 +213,19 @@ zip_s8_gemm(const uint4 * __restrict__ w_data, const half2 * __restrict__ w_meta
     }
 }
 
+} // namespace g02e
+
+#if GLIMMER_HIP
+#include "zip_s8_rdna.cuh"
+#endif
+
+namespace g02e {
 static void zip_s8_mm(const uint4 * w_data, const half2 * w_meta, const uint4 * b_s8, const float2 * b_stat,
                       float * y, int k, int rows, int batch, int stride, cudaStream_t stream) {
+#if GLIMMER_HIP
+    // RDNA: register-tiled v_dot4 GEMM instead of the emulated Tensor-Core fragments.
+    if (zip_s8_mm_rdna(w_data, w_meta, b_s8, b_stat, y, k, rows, batch, stride, stream)) return;
+#endif
     int kg = k / 256;
     if (rows % 128 == 0) {
         zip_s8_gemm<128, 64, 4, 2, 4><<<dim3(rows / 128, (batch + 63) / 64), 256, 0, stream>>>(w_data, w_meta, b_s8, b_stat, y, kg, rows, batch, stride);

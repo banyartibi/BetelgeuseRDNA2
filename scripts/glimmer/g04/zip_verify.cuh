@@ -4,6 +4,7 @@
 // Preserves exact G32 activation scaling, sub-block order, and natural ordered group accumulation.
 
 #include "../g03/verify.cuh"
+#include <type_traits>
 
 namespace g04 {
 using namespace g02e;
@@ -251,9 +252,33 @@ static void init_zip_verify() {
     CU(cudaFuncSetAttribute(zip_verify_k<16, 2, 2>, cudaFuncAttributePreferredSharedMemoryCarveout, 100));
 }
 
+} // namespace g04
+
+#if GLIMMER_HIP
+#include "zip_verify_rdna.cuh"
+#include "panel_verify_rdna.cuh"
+#endif
+
+namespace g04 {
+// Activations for zip_verify(): G32 int8, in the layout the active backend's kernel reads.
+static void quantize_verify(const float * x, activation * q, int batch, int kg, cudaStream_t stream) {
+#if GLIMMER_HIP
+    zv_dispatch(batch, [&](auto cols) {
+        constexpr int C = decltype(cols)::value;
+        quantize_zv<C><<<batch * kg, 256, 0, stream>>>(x, reinterpret_cast<zv_acts<C> *>(q), batch, kg);
+    });
+#else
+    quantize<<<batch * kg, 256, 0, stream>>>(x, q, batch * kg * 256);
+#endif
+}
+
 // Scratch parts only needs 16 * 4 * 6656 * 4 B = 1.63 MiB (vs G03's 28.64 MiB!).
 static void zip_verify(const u32 * packed, const activation * q, float * parts, float * y,
                        int rows, int k, int batch, int stride, cudaStream_t stream) {
+#if GLIMMER_HIP
+    // RDNA: per-row dot products, no fragment transpose (see zip_verify_rdna.cuh).
+    zip_verify_rdna(packed, q, parts, y, rows, k, batch, stride, stream);
+#else
     init_zip_verify();
     const bool use8 = batch <= 8;
     if (rows <= 19968 && parts) {
@@ -263,6 +288,7 @@ static void zip_verify(const u32 * packed, const activation * q, float * parts, 
         if (use8) launch_zv<8, 4, 1>(packed, q, nullptr, y, rows, k, batch, stride, stream);
         else launch_zv<16, 4, 1>(packed, q, nullptr, y, rows, k, batch, stride, stream);
     }
+#endif
 }
 
 } // namespace g04
