@@ -41,7 +41,7 @@ counts before and after the port.
 
 ```bash
 sudo apt install liburing-dev ninja-build
-git clone https://github.com/<you>/BetelgeuseRDNA2 && cd BetelgeuseRDNA2
+git clone https://github.com/banyartibi/BetelgeuseRDNA2 && cd BetelgeuseRDNA2
 git clone https://github.com/zellige-ai/basinkv ~/basinkv
 git -C ~/basinkv checkout b57cbb9e32d259c71356d2ab4ae47db08f2a8854
 
