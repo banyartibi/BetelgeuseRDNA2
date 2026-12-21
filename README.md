@@ -5,9 +5,9 @@
   </picture>
 </p>
 
-> **BetelgeuseRDNA2 fork:** ROCm/HIP port for AMD RDNA2 (reference: RX 6800 XT, gfx1030), including the
-> packed Glimmer mode (MT12, ZipVerify, BasinKV) and the DFlash-2 / SoloSpec drafters.
-> See [docs/rdna2-hip.md](docs/rdna2-hip.md). Not affiliated with Betelgeuse-AI.
+> **BetelgeuseRDNA2: the AMD fork.** ROCm/HIP port for RDNA2 cards (reference: RX 6800 XT, gfx1030) that
+> runs Muse Glimmer 1.5 30B with its drafters. **AMD users: start at [AMD Radeon (RDNA2)](#amd-radeon-rdna2)**;
+> the rest of this README is the upstream text for NVIDIA cards. Not affiliated with Betelgeuse-AI.
 
 <h1 align="center">B E T E L G E U S E</h1>
 <p align="center"><sub>α ORIONIS · LOCAL INFERENCE ENGINE</sub></p>
@@ -16,7 +16,7 @@
 High-performance local inference on the hardware you already own.</p>
 
 <p align="center">
-  <a href="#models">Models</a> · <a href="#install">Install</a> · <a href="#performance">Performance</a> · <a href="#hardware">Hardware</a> · <a href="#api">API</a> · <a href="#documentation">Documentation</a> · <a href="#support-betelgeuse">Support</a>
+  <a href="#amd-radeon-rdna2">AMD</a> · <a href="#models">Models</a> · <a href="#install">Install</a> · <a href="#performance">Performance</a> · <a href="#hardware">Hardware</a> · <a href="#api">API</a> · <a href="#documentation">Documentation</a> · <a href="#support-betelgeuse">Support</a>
 </p>
 
 <p align="center">
@@ -30,6 +30,94 @@ High-performance local inference on the hardware you already own.</p>
 <p align="center"><sub><b>English</b> · <a href="docs/lang/README.zh-CN.md">简体中文</a> · <a href="docs/lang/README.ja.md">日本語</a> · <a href="docs/lang/README.de.md">Deutsch</a> · <a href="docs/lang/README.fr.md">Français</a> · <a href="docs/lang/README.es.md">Español</a> · <a href="docs/lang/README.pt-BR.md">Português</a> · <a href="docs/lang/README.pl.md">Polski</a></sub></p>
 
 Betelgeuse is a C++ inference engine based on llama.cpp, tuned to squeeze real throughput and very long context out of consumer GPUs. It runs Qwen4 GGUF models with host-backed NVFP4 KV cache (BasinKV) at up to 512K context on a 12 GB card, Muse Glimmer 1.5 30B INT4 with packed MT12 weights and DFlash-2 / SoloSpec decoding at up to 1,056,768 positions of context capacity, and Inkling 2 Mini natively from its original safetensors checkpoint — no conversion, no extra quantisation of target weights.
+
+## AMD Radeon (RDNA2)
+
+What works on AMD is **Muse Glimmer 1.5 30B** (dense, original INT4 weights) with DFlash-2 speculative
+decoding, up to 512K context, the OpenAI and Anthropic APIs, tool calls and the dashboard. The Qwen4 and Inkling
+accelerations described further down are CUDA only.
+
+### Cards
+
+| Card | Status |
+| --- | --- |
+| RX 6800 XT (16 GB) | Reference card, everything below was measured on it |
+| RX 6800, RX 6900 XT, RX 6950 XT (16 GB) | Same gfx1030 target, expected to work, not tested |
+| RX 6700 XT / 6750 XT (12 GB) | Not tested. Startup needs 11.6 GB of free VRAM, so little room is left for a desktop |
+| RX 7000 / 9000 | Not tested. Build with your own `GPU_TARGETS`, run the self-test first |
+| 8 GB cards | Not enough VRAM |
+
+Also needed: x86-64 Linux with the `amdgpu` kernel driver, your user in the `render` and `video` groups, about
+9 GB of free RAM for 512K context (6 GB for 64K), and 16 GB of disk for the model and one drafter. There are no
+prebuilt packages, and the install script further down installs the NVIDIA build.
+
+### Install
+
+This uses AMD's ROCm 7 Python wheels, so no system ROCm is needed and an existing one is left alone.
+Tested with ROCm 7.13 on Debian sid; package names are for Debian and Ubuntu.
+
+```sh
+sudo apt install git cmake ninja-build g++ python3-venv liburing-dev
+git clone https://github.com/banyartibi/BetelgeuseRDNA2 && cd BetelgeuseRDNA2
+git clone https://github.com/zellige-ai/basinkv ~/basinkv
+git -C ~/basinkv checkout b57cbb9e32d259c71356d2ab4ae47db08f2a8854
+
+python3 -m venv ~/rocm7-venv
+~/rocm7-venv/bin/pip install --index-url https://repo.amd.com/rocm/whl/gfx103X-all/ "rocm[libraries,devel]"
+R=$(~/rocm7-venv/bin/rocm-sdk path --root)
+
+cmake -S . -B build-rocm7 -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  -DGGML_HIP=ON -DGPU_TARGETS=gfx1030 -DLLAMA_BUILD_TESTS=OFF \
+  -DCMAKE_HIP_COMPILER="$R/lib/llvm/bin/clang++" -DCMAKE_PREFIX_PATH="$R" -DROCM_PATH="$R" \
+  -DCMAKE_HIP_FLAGS="--rocm-path=$R -isystem $R/include" \
+  -DCMAKE_CXX_FLAGS="-isystem $R/include" -DCMAKE_C_FLAGS="-isystem $R/include" \
+  -DBEL_GLIMMER_BASINKV="$HOME/basinkv"
+cmake --build build-rocm7 -j"$(nproc)" --target bel-server bel-cli test-glimmer-kernels
+
+./build-rocm7/bin/test-glimmer-kernels   # must end with: RESULT: all Glimmer kernel paths OK
+```
+
+A system ROCm install works too, see [the port guide](docs/rdna2-hip.md#b-system-rocm-tested-rocm-641-container).
+
+### Run
+
+```sh
+M=~/Models/Muse-Glimmer-1.5-30B-Betelgeuse-GGUF
+hf download Betelgeuse-AI/Muse-Glimmer-1.5-30B-Betelgeuse-GGUF --local-dir "$M" \
+  Muse-Glimmer-1.5-30B-FQ4-G256.gguf drafts/Muse-Glimmer-DFlash-mix.gguf
+
+./build-rocm7/bin/bel-server -m "$M/Muse-Glimmer-1.5-30B-FQ4-G256.gguf" -a Muse-Glimmer-1.5-30B \
+  -c 524288 --parallel 1 --host 127.0.0.1 --port 8080 --temp 0 \
+  --glimmer-mode da2 --glimmer-draft "$M/drafts/Muse-Glimmer-DFlash-mix.gguf"
+```
+
+`hf` comes from `pipx install huggingface_hub`. The dashboard is at `http://127.0.0.1:8080/dashboard`, the API at
+`http://127.0.0.1:8080/v1`. Close games and other GPU programs first.
+
+By default 2 GiB of VRAM stays with the desktop, and the rest is filled with unpacked weights for speed.
+`GLIMMER_DESKTOP_MIB` changes that share: `0` on a headless machine is faster, a larger value leaves more room.
+
+### Speed
+
+RX 6800 XT, ROCm 7.13, `da2` mode with the `mix` drafter, 512K context, 2 GiB desktop share, greedy:
+
+| | tok/s |
+| --- | --- |
+| Prefill, 6850-token prompt | 652 |
+| Decode, very predictable code (2048-token Java DTO class) | 143 |
+| Decode, mixed code tasks | 55 |
+| Decode, prose | 38 |
+
+Decode speed follows how much of the draft is accepted, so it varies a lot with the text.
+
+### Known limits
+
+- One request at a time; text only, no images.
+- Needle retrieval was checked up to 33K tokens; a full 512K prompt was not.
+- `solo` mode runs but is slow, and has not been measured since the new kernels.
+- Greedy output can differ from the NVIDIA build and between VRAM settings, because of rounding.
+
+Kernels, memory profile, all settings and benchmarks: **[docs/rdna2-hip.md](docs/rdna2-hip.md)**.
 
 ## Models
 
@@ -103,6 +191,8 @@ Not every upstream llama.cpp model is validated. See [supported models](docs/mod
 
 ## Install
 
+> **AMD cards:** the installer below is the upstream NVIDIA build. Use [AMD Radeon (RDNA2)](#amd-radeon-rdna2) instead.
+
 Linux (x86-64, NVIDIA SM86, driver 580+). No sudo needed; models and config live outside the install directory and survive upgrades.
 
 ```sh
@@ -130,6 +220,8 @@ betelgeuse -dev <flags>  # raw bel-server passthrough
 `betelgeuse launch` detects your GPU/VRAM/RAM, shows compatible configurations first (validated recommendations vs estimates), and asks Chat or Server. Direct commands stay scriptable. Raw engine access remains available as `bel-server` / `bel-cli`.
 
 ## Performance
+
+Upstream NVIDIA numbers. For AMD see [Speed](#speed) above.
 
 Measured on the reference system — RTX 3060 12 GB, i5-12400, 16 GB single-channel DDR4 — greedy decoding unless stated. Prefill, ordinary decode and speculative throughput are different quantities; configurations are labelled, not mixed.
 
@@ -168,6 +260,7 @@ See [GUI and TUI](docs/gui-tui.md) for remote connections, API keys and controls
 | Supported hardware | Guide |
 | --- | --- |
 | NVIDIA GeForce RTX 20 / 30 / 40 / 50 series | [Hardware compatibility](docs/hardware.md) |
+| AMD Radeon RDNA2, 16 GB (ROCm/HIP) | [AMD Radeon (RDNA2)](#amd-radeon-rdna2): Muse Glimmer with drafters |
 | Other llama.cpp backends (Vulkan, Metal, SYCL, CPU) | Generic GGUF path; Betelgeuse Qwen4/Inkling speedups (BasinKV, NVFP4, native Inkling) are NVIDIA-validated, SM86 reference |
 
 Validated minimums: 12 GiB VRAM, 16 GB RAM, driver 580+. See [hardware](docs/hardware.md).

@@ -50,7 +50,7 @@ SDK from AMD's TheRock Python wheels, which needs no system packages and leaves 
 alone. Common prerequisites:
 
 ```bash
-sudo apt install liburing-dev ninja-build cmake
+sudo apt install git cmake ninja-build g++ python3-venv liburing-dev
 git clone https://github.com/banyartibi/BetelgeuseRDNA2 && cd BetelgeuseRDNA2
 git clone https://github.com/zellige-ai/basinkv ~/basinkv
 git -C ~/basinkv checkout b57cbb9e32d259c71356d2ab4ae47db08f2a8854
@@ -94,8 +94,8 @@ Mixed-version distribution packages (for example Debian sid with HIP 6.4 headers
 hipBLAS 7.x) are handled: `vendors/hip.h` follows the hipBLAS major version for the datatype
 API, and GCC 16 hosts are fine. When in doubt, prefer recipe A.
 
-The executables are `bin/bel-server` and `bin/bel-cli` (CMake targets `bel-server` / `bel-cli`,
-or the underlying `llama-server` / `llama-cli`). Replace `build-hip` below with your build directory.
+The executables are `bin/bel-server` and `bin/bel-cli`. Replace
+`build-rocm7` below with your build directory.
 
 ## 1. Kernel self-test (run this first)
 
