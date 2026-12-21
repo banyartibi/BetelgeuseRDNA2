@@ -138,7 +138,7 @@ static bool g04_place(projection & w, ggml_tensor & t, const u32 * device, size_
     if (!is_q && !is_o && !is_gate && strcmp(name, "ffn_down.weight")) return false;
     if (!is_q && !is_o && is_gate != gws.gate_spill) return false;
     const int order = is_q ? layer : is_o ? layer + 52 : 104 + (layer * 25) % 52;
-    if (order >= gws.offload) return false;
+    if (order >= gws.offload || w.raw) return false;
     const int id = 4 * layer + (is_q ? 0 : is_gate ? 1 : is_o ? 2 : 3);
     void * ptr;
     CU(cudaMallocHost(&ptr, bytes));
@@ -185,14 +185,31 @@ static void g04_matmul(ggml_tensor * dst, void * stream_ptr, void * user) {
     const bool small = batch <= 47;
     auto * b = reinterpret_cast<uint4 *>(gws.q);
     auto * stats = reinterpret_cast<float2 *>(b + size_t(batch) * kg * 16);
-    if (small) quantize<<<batch * kg, 256, 0, stream>>>(x, gws.q, batch * w.k);
+#if GLIMMER_HIP
+    const bool zv = gws.use_zv && small && (batch <= 16 || gws.wide_zip); // also batch 1: faster than gemv_mt on RDNA
+#else
+    const bool zv = gws.use_zv && batch > 1 && (batch <= 16 || (gws.wide_zip && small));
+#endif
+    if (zv || (w.raw && small)) quantize_verify(x, gws.q, batch, kg, stream);
+    else if (small) quantize<<<batch * kg, 256, 0, stream>>>(x, gws.q, batch * w.k);
     else quantize_s8_g256<<<(batch * kg + 7) / 8, 256, 0, stream>>>(x, b, stats, batch, kg);
 
-    if (batch == 1) {
-        gemv_mt(data, gws.q, y, reinterpret_cast<float *>(gws.panel), w.rows, w.k, stream);
-    } else if (gws.use_zv && (batch <= 16 || (gws.wide_zip && small))) {
+#if GLIMMER_HIP
+    if (w.raw) {
+        const auto * base = reinterpret_cast<const uint8_t *>(data);
+        const auto * meta = reinterpret_cast<const half2 *>(base);
+        const auto * panel = reinterpret_cast<const uint4 *>(base + w.raw_panel_offset());
+        if (small) panel_verify(panel, meta, gws.q, reinterpret_cast<float *>(gws.panel), y, w.rows, w.k, batch, w.rows, stream);
+        else zip_s8_mm(panel, meta, b, stats, y, w.k, w.rows, batch, w.rows, stream);
+        CU(cudaGetLastError());
+        return;
+    }
+#endif
+    if (zv) {
         float * sparts = gws.zv_split ? reinterpret_cast<float *>(gws.panel) : nullptr;
         zip_verify(data, gws.q, sparts, y, w.rows, w.k, batch, w.rows, stream);
+    } else if (batch == 1) {
+        gemv_mt(data, gws.q, y, reinterpret_cast<float *>(gws.panel), w.rows, w.k, stream);
     } else {
         const int panel_rows = small ? chunk_rows : (max_groups / kg / 128) * 128;
         for (int row = 0; row < w.rows; row += panel_rows) {

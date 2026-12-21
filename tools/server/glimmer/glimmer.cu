@@ -72,6 +72,30 @@ void check_file(const std::string & path, int64_t bytes, const char * descriptio
     }
 }
 
+#if GLIMMER_HIP
+double file_mib(const std::string & path) {
+    struct stat st{};
+    return stat(path.c_str(), &st) ? 0. : st.st_size / mib;
+}
+
+// VRAM this process may use: the card minus what the desktop holds, or minus desktop_mib if that is
+// more, so the desktop can still grow. hipMemGetInfo ignores other processes; the kernel driver does not.
+double vram_budget_mib(int device, double desktop_mib) {
+    size_t free_b = 0, total_b = 0;
+    CU(cudaMemGetInfo(&free_b, &total_b));
+    double total = total_b / mib, used = (total_b - free_b) / mib;
+    char pci[64] = {};
+    if (hipDeviceGetPCIBusId(pci, sizeof(pci), device) == hipSuccess) {
+        const std::string dir = std::string("/sys/bus/pci/devices/") + pci;
+        std::ifstream ft(dir + "/mem_info_vram_total"), fu(dir + "/mem_info_vram_used");
+        size_t t = 0, u = 0;
+        // our own HIP context already holds about 200 MiB of the used figure
+        if (ft >> t && fu >> u && t > u) { total = t / mib; used = std::max(0., u / mib - 200); }
+    }
+    return total - std::max(used, desktop_mib);
+}
+#endif
+
 void save_state(llama_context * ctx, std::vector<uint8_t> & data) {
     data.resize(llama_state_seq_get_size(ctx, 0));
     GGML_ASSERT(llama_state_seq_get_data(ctx, data.data(), data.size(), 0) == data.size());
@@ -287,7 +311,27 @@ struct glimmer_engine::impl {
         if (free_b >= size_t(15000 * mib)) {
             gws.offload = 0;
             arena = 11776;
+            gws.ubatch = std::max(gws.ubatch, 512); // 1024 gains ~5% prefill but its buffers cost ~10% decode
         }
+        if (const char * v = getenv("GLIMMER_UBATCH")) gws.ubatch = std::min(2048, std::max(128, atoi(v)));
+#if GLIMMER_HIP
+        // Whatever VRAM is left goes to projections that skip the MT12 decode (all of them: 13064 MiB).
+        // GLIMMER_DESKTOP_MIB is the share of the card kept for everything else.
+        if (gws.offload == 0) {
+            const char * v = getenv("GLIMMER_RAW");
+            data.allow_raw = !v || atoi(v) != 0;
+            v = getenv("GLIMMER_DESKTOP_MIB");
+            const double budget = vram_budget_mib(device, v ? atof(v) : 2048.);
+            // measured: runtime, KV, BasinKV index, target and draft compute buffers, plus ~80 MiB slack
+            const double overhead = 700 + 0.62 * gws.ubatch + capacity / 8192. + (df ? file_mib(draft) : solo ? file_mib(lora) : 0);
+            constexpr double packed = 11464; // all projections as MT12
+            arena = std::min(data.allow_raw ? 13064. : packed, budget - overhead);
+            if (arena < packed) {
+                fprintf(stderr, "glimmer: %.0f MiB over the VRAM budget; free VRAM, lower GLIMMER_DESKTOP_MIB or use a smaller draft\n", packed - arena);
+                arena = packed;
+            }
+        }
+#endif
         if (const char * v = getenv("GLIMMER_OFFLOAD")) gws.offload = std::max(0, atoi(v));
         if (const char * v = getenv("GLIMMER_ARENA_MIB")) arena = std::max(1024.0, atof(v));
         model = open_model(path.c_str(), false, false);
