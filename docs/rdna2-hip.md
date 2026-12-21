@@ -4,8 +4,8 @@ Community port of [Betelgeuse](https://github.com/Betelgeuse-AI/Betelgeuse) to A
 ROCm/HIP. Reference target: **Radeon RX 6800 XT (gfx1030, 16 GiB)**. Other wave32 RDNA parts
 (gfx103x, gfx11xx, gfx12xx) should build with `-DGPU_TARGETS=<arch>`.
 
-Status: **runs on an RX 6800 XT** (ROCm 7.13 TheRock SDK, gfx1030): the kernel self-test passes
-bit-exact, and `--glimmer-mode agent / da2 / solo` serve correct output with their drafters (see
+Status: **runs on an RX 6800 XT** (ROCm 7.13 TheRock SDK, gfx1030): the kernel self-test
+passes (codec bit-exact, kernels within 4e-7 of the CPU reference), and `--glimmer-mode agent / da2 / solo` serve correct output with their drafters (see
 [measured numbers](#measured-on-rx-6800-xt)). It also builds with ROCm 6.4.1.
 
 ## What is ported
@@ -15,8 +15,10 @@ bit-exact, and `--glimmer-mode agent / da2 / solo` serve correct output with the
 | Generic executor (`bel-server` / `bel-cli` without `--glimmer-mode`), FQ4_G256 GGUF | builds |
 | Packed Glimmer backend: `--glimmer-mode base / da2 / agent / solo` | runs on gfx1030 |
 | MT12 lossless weight codec (pack + decode, GEMV) | runs, native dp4a (`v_dot4c_i32_i8`) |
-| ZipVerify (fused MT12 decode + verification GEMM, batch 2-16) | runs, Tensor-Core MMA emulated |
-| ZipGEMM s8 prefill (batch >= 48), verify_mm (batch <= 47) | runs, Tensor-Core MMA emulated |
+| ZipVerify (fused MT12 decode + verification GEMM, batch 1-47) | runs, RDNA-native kernel |
+| Verification on unpacked INT4 weights (no MT12 decode) | HIP only, fills spare VRAM |
+| ZipGEMM s8 prefill (batch >= 48) | runs, RDNA-native kernel |
+| verify_mm (fallback path, batch <= 47) | runs, Tensor-Core MMA emulated |
 | BasinKV INT8 / WHT4 cold KV tier (zellige-ai/basinkv b57cbb9) | runs (BasinKV's own HIP layer) |
 | DFlash-2 drafters (`mix`, `32223`, `43224`) and SoloSpec F16 adapter | runs (generic ggml-hip) |
 | Paged-MoE doorbell / QSA host store (Qwen4 512K path), native Inkling engine | CUDA only (compiled out) |
@@ -24,16 +26,19 @@ bit-exact, and `--glimmer-mode agent / da2 / solo` serve correct output with the
 ### How the SM86-only code was ported
 
 The packed engine was written for SM86 Tensor Cores (`mma.sync.m16n8k32.s8`, `ldmatrix`,
-`cp.async`). RDNA2 has no matrix cores, so `scripts/glimmer/glimmer_gpu_compat.cuh` provides
-bit-exact replacements:
+`cp.async`). RDNA2 has no matrix cores. The hot paths have their own RDNA kernels:
 
-* `mma.sync.m16n8k32.row.col.s32.s8.s8.s32`: the PTX fragment layout is rebuilt with 32-lane
-  shuffles and accumulated with `v_dot4c_i32_i8`. Integer accumulation means the result is
-  identical to SM86, not just close.
-* `ldmatrix.m8n8.x4.b16`: each lane loads the 32-bit word of the row address owned by the
-  source lane.
-* `cp.async` (including the zero-fill form): synchronous copies. Every call site already orders
-  them with `__syncthreads()` / `__syncwarp()`.
+* `g02e/zip_s8_rdna.cuh` - prefill GEMM. Each thread owns an 8 x 8 output tile and feeds
+  `v_dot4_i32_i8` straight from LDS. 7 -> 57 TOPS compared with emulated MMA fragments.
+* `g04/zip_verify_rdna.cuh` - verification with fused MT12 decode. One lane decodes one row and
+  takes dot products against activations held in scalar registers, so there is no transpose and
+  no shuffle. Activations use a token-contiguous layout (`quantize_verify`).
+* `g04/panel_verify_rdna.cuh` - the same math on weights kept as plain INT4 nibbles.
+
+Their integer dot products are identical to the SM86 kernels; the float epilogue differs at
+rounding level. The remaining paths go through `scripts/glimmer/glimmer_gpu_compat.cuh`, which
+emulates the fragments bit for bit (32-lane shuffles plus `v_dot4c_i32_i8`, per-lane row loads
+for `ldmatrix`, synchronous copies for `cp.async`).
 
 On CUDA the original inline PTX is emitted unchanged: the SM86 PTX has the same instruction
 counts before and after the port.
@@ -65,7 +70,7 @@ cmake -S . -B build-rocm7 -G Ninja -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_HIP_FLAGS="--rocm-path=$R -isystem $R/include" \
   -DCMAKE_CXX_FLAGS="-isystem $R/include" -DCMAKE_C_FLAGS="-isystem $R/include" \
   -DBEL_GLIMMER_BASINKV="$HOME/basinkv"
-cmake --build build-rocm7 -j"$(nproc)" --target bel-server bel-cli test-glimmer-kernels
+cmake --build build-rocm7 -j"$(nproc)" --target bel-server bel-cli test-glimmer-kernels bench-glimmer-kernels
 ```
 
 The `--rocm-path` / `-isystem $R/include` flags matter when the distribution also ships HIP
@@ -121,45 +126,57 @@ Muse-Glimmer-SoloSpec-F16.gguf`.
 
 ### 16 GiB memory profile
 
-When the card reports at least 15000 MiB free at startup, the whole MT12 arena (about 11.45 GiB)
-stays in VRAM. No projection is spilled to pinned host RAM, so there is no per-token PCIe DMA,
-which the 12 GiB RTX 3060 profile has to do. With less free VRAM (for example a desktop running
-on the same card), the original 12 GiB spill profile is used automatically.
+MT12 exists to fit the model into 12 GiB. When the card reports at least 15000 MiB free at startup,
+nothing is spilled to host RAM and the arena grows to fill the VRAM budget: as many projections as
+fit stay unpacked (4.125 instead of ~3.62 bits per weight), which skips the entropy decode, more
+than half of the verification work. The output head and the attention matrices go first. All 417
+projections need 13064 MiB; the `raw_tensors=` startup line shows how many fit.
 
-You can override it:
+By default 2 GiB of the card is left to the desktop and other programs (what they already use at
+startup counts towards it). On a headless machine set `GLIMMER_DESKTOP_MIB=0` for more speed.
 
 | Variable | Meaning |
 | --- | --- |
+| `GLIMMER_DESKTOP_MIB=N` | VRAM kept for everything else (default 2048) |
+| `GLIMMER_RAW=0` | keep every projection as MT12 |
+| `GLIMMER_UBATCH=N` | prefill chunk (default 512; 1024 gains ~5 % prefill, its buffers cost ~10 % decode) |
 | `GLIMMER_OFFLOAD=N` | spill N projections to host RAM (12 GiB profile uses 24-156) |
-| `GLIMMER_ARENA_MIB=M` | MT12 VRAM arena size in MiB (16 GiB default 11776) |
+| `GLIMMER_ARENA_MIB=M` | weight arena size in MiB, overrides the budget |
+
+Long contexts cost little VRAM, because BasinKV keeps cold KV in host RAM: 512K (`-c 524288`,
+mode `da2`; `agent` stops at 262144) adds about 60 MiB of VRAM and 3.4 GiB of pinned RAM over 64K.
 
 If startup fails with `OOM arena` or a HIP out-of-memory error, try for example
 `GLIMMER_OFFLOAD=24 GLIMMER_ARENA_MIB=11174`.
 
 ## Measured on RX 6800 XT
 
-ROCm 7.13.0 (TheRock), gfx1030, 16 GiB profile (arena 11776 MiB in VRAM, no offload), 65536
-context, `--temp 0`, single slot, 204-token prompt, 256 generated tokens, two requests each
-(the second reuses the cached prompt). Load time about 14 s from NVMe.
+ROCm 7.13.0 (TheRock), gfx1030, 272 W limit, `--glimmer-mode da2`, 524288 context, 2 GiB desktop
+budget, greedy, single slot. "Before" is the first working port (emulated MMA). Code and text are
+four prompts of 256 tokens each; the DTO is a 2048-token Java class, very predictable for a drafter.
 
-| Mode | Drafter | Prefill tok/s | Decode tok/s | Draft acceptance | Mean accepted len |
-| --- | --- | --- | --- | --- | --- |
-| `agent` | DFlash-mix | 97 | 24.3 / 29.9 | 34 - 41 % | 4.7 - 5.7 |
-| `da2` | DFlash-43224 | 97 | 30.9 / 27.1 | 36 - 45 % | 5.2 - 5.8 |
-| `solo` | SoloSpec F16 | 98 | 9.0 / 9.1 | 28 % | 2.1 |
+| | Before, 43224 | Now, 43224 | Now, mix |
+| --- | --- | --- | --- |
+| Prefill, 6850 tokens | 122 tok/s | 634 tok/s | 652 tok/s |
+| Decode, code | 22.1 tok/s | 56.8 tok/s | 54.9 tok/s |
+| Decode, text | 15.8 tok/s | 39.3 tok/s | 37.6 tok/s |
+| Decode, Java DTO | 59.0 tok/s | 126.5 tok/s | 143.4 tok/s |
 
-A speculative round costs about 165 - 175 ms of verification and 17 - 25 ms of drafting
-(`verify_ms/rd`, `proposal_ms/rd` in the `glimmer:` log line). The verification floor set by
-memory bandwidth is about 25 ms (11.4 GiB of packed weights at ~512 GB/s), so the emulated
-Tensor-Core paths are compute bound today; this is the tuning target.
+Peak VRAM use was 15.6 of 16.4 GiB including a 1.4 GiB desktop. Needle retrieval was correct at
+1.2K, 7K, 17K and 33K tokens; longer prompts were not tested. Greedy text can differ between memory
+profiles: rounding differences flip int8 activation codes, and from there the continuation.
+
+`bench-glimmer-kernels` times the kernels without a model.
 
 ## Known limitations / next steps
 
-* ZipVerify and ZipGEMM still spill registers on gfx1030 (MMA emulation pressure). Results are
-  correct, but verification and prefill are well below what the card can do (see above).
-* Physical ceilings on an RX 6800 XT for this ~26.5 B-parameter dense model: prefill needs about
-  53 GOP per token against a dp4a peak of roughly 74 - 83 TOPS, so about 1400 tok/s is the
-  theoretical limit and 500 - 900 tok/s a realistic one. Plain (non-speculative) decode is bound
-  at ~40 tok/s by bandwidth; speculative decode scales with the accepted length.
+* Physical ceilings for this ~26.5 B-parameter dense model on an RX 6800 XT: prefill needs about
+  53 GOP per token and dp4a peaks at 82 TOPS at the clock the power limit allows, so ~1500 tok/s
+  would need 100 % utilization with nothing but matrix math. The GEMM itself reaches ~57 TOPS.
+* One verification round reads every weight once: about 28 ms at the 512 GB/s bus limit.
+* Decode speed is mostly the drafter's hit rate: 3-4 accepted tokens per round on prose, 11-12 on
+  boilerplate code.
+* `solo` mode has not been measured again since the RDNA kernels landed; SoloSpec's F16 adapter
+  uses generic ggml-hip kernels.
 * The startup guard needs an idle device with >= 11600 MiB free (the same rule as upstream).
 * Windows is not supported (BasinKV and the pager use Linux APIs).
