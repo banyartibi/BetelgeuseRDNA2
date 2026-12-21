@@ -9,6 +9,12 @@
 // Host-only API header: <hip/hip_runtime.h> defines __noinline__ etc. as macros, which breaks
 // libstdc++ >= 16 (<format>/<chrono> use [[__gnu__::__noinline__]]) in host C++ translation units.
 #include <hip/hip_runtime_api.h>
+// Even the API header pulls in HIP's host_defines.h on some ROCm releases. Drop its __noinline__
+// macro in plain host C++ translation units: nothing here needs it, and it would break any
+// <chrono>/<format> included afterwards.
+#if !defined(__HIPCC__) && !defined(__HIP__) && defined(__noinline__)
+#undef __noinline__
+#endif
 
 #define cudaError_t               hipError_t
 #define cudaSuccess               hipSuccess
