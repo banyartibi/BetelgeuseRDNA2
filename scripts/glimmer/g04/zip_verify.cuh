@@ -32,7 +32,7 @@ zip_verify_k(const u32 * __restrict__ packed, const activation * __restrict__ x,
     // Keep one directory entry per lane for short K splits.
     const u32 cached = row_tile < total_row_tiles && g_begin + lane < g_end ? packed[row_tile * kg + g_begin + lane] : 0;
     for (int j = tid * 4; j < MT::slots; j += WARPS * 128) cp_async_16(lut + j, mt_wide + j);
-    asm volatile("cp.async.wait_all;" ::: "memory");
+    GLIMMER_CP_ASYNC_WAIT_ALL();
     __syncthreads();
 
     if (row_tile >= total_row_tiles || g_begin >= g_end) return;
@@ -91,16 +91,13 @@ zip_verify_k(const u32 * __restrict__ packed, const activation * __restrict__ x,
         data = scratch[warp] + skip;
         {
             for (int j = lane * 4 + 384; j < words + skip; j += 128) {
-                asm volatile("cp.async.cg.shared.global [%0], [%1], 16, %2;" ::
-                    "r"(unsigned(__cvta_generic_to_shared(&scratch[warp][j]))),
-                    "l"(payload - skip + j),
-                    "r"(min(16, (words + skip - j) * 4)) : "memory");
+                glimmer_cp_async_16_zfill(&scratch[warp][j], payload - skip + j, min(16, (words + skip - j) * 4));
             }
         }
         p0 = start; p1 = -start - split; p2 = start + split; p3 = -end;
 #pragma unroll
         for (int s = 0; s < 8; ++s) sw[s] = sgn_ptr[s * 32 + lane];
-        asm volatile("cp.async.wait_all;" ::: "memory");
+        GLIMMER_CP_ASYNC_WAIT_ALL();
         __syncwarp();
 
         float2 mo = __half22float2(meta);

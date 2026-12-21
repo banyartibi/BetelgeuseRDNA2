@@ -239,9 +239,18 @@ struct glimmer_engine::impl {
         CU(cudaGetDevice(&device));
         cudaDeviceProp prop{};
         CU(cudaGetDeviceProperties(&prop, device));
+#if GLIMMER_HIP
+        // RDNA (wave32) port: the packed kernels use 32-lane logical warps and dp4a emulation of
+        // the SM86 Tensor-Core paths. gfx1030 (RX 6800/6900) is the reference target.
+        const std::string arch = prop.gcnArchName;
+        if (prop.warpSize != 32 || arch.rfind("gfx1", 0) != 0 || free_b < 11600 * mib) {
+            throw std::runtime_error("Glimmer (HIP) requires an idle >= 12 GiB wave32 RDNA device (gfx10/11/12), found " + arch);
+        }
+#else
         if (prop.major != 8 || prop.minor != 6 || free_b < 11600 * mib) {
             throw std::runtime_error("Glimmer requires an idle 12 GiB SM86 device");
         }
+#endif
         std::ifstream info("/proc/meminfo");
         std::string line;
         while (std::getline(info, line)) {
@@ -272,6 +281,15 @@ struct glimmer_engine::impl {
             gws.offload = 72;
             arena = 10620;
         }
+        // 16 GiB cards (e.g. RX 6800 XT): the whole MT12 arena (~11.45 GiB) stays resident, so no
+        // projection is spilled to pinned host memory and no per-token PCIe DMA is needed.
+        // GLIMMER_OFFLOAD / GLIMMER_ARENA_MIB override the automatic choice.
+        if (free_b >= size_t(15000 * mib)) {
+            gws.offload = 0;
+            arena = 11776;
+        }
+        if (const char * v = getenv("GLIMMER_OFFLOAD")) gws.offload = std::max(0, atoi(v));
+        if (const char * v = getenv("GLIMMER_ARENA_MIB")) arena = std::max(1024.0, atof(v));
         model = open_model(path.c_str(), false, false);
         if (!model || llama_model_n_layer(model) != 52 || llama_model_n_embd(model) != 6656) throw std::runtime_error("invalid Glimmer model");
         vocab = llama_model_get_vocab(model);
@@ -395,15 +413,16 @@ struct glimmer_engine::impl {
         size_t free_b, total_b;
         CU(cudaMemGetInfo(&free_b, &total_b));
         int count = 0;
-        if (decode && free_b > 192 * mib) {
+        if (decode && gws.offload > 0 && gws.largest > 0 && free_b > 192 * mib) {
             // All 52 attention gates are pinned. Distribute the remaining DMA across layers.
             count = std::min(52, int((free_b - 192 * mib) / gws.largest));
             if (count && cudaMalloc(&extra, count * gws.largest) != cudaSuccess) {
-                cudaGetLastError();
+                (void) cudaGetLastError();
                 count = 0;
             }
             for (int i = 0; i < count; ++i) {
                 const int id = 4 * (i * 52 / count) + 1;
+                if (!gws.host.count(id)) continue;
                 const auto & h = gws.host.at(id);
                 auto * dst = extra + i * (gws.largest / sizeof(u32));
                 CU(cudaMemcpyAsync(dst, h.pinned, h.bytes, cudaMemcpyHostToDevice, gws.dma));

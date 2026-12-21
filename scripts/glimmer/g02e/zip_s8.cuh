@@ -43,18 +43,15 @@ __global__ void quantize_s8_g256(const float * __restrict__ src, uint4 * __restr
     }
 }
 
+// SM86: inline PTX; HIP/RDNA: bit-exact emulation (see glimmer_gpu_compat.cuh).
 __device__ __forceinline__ void ldmatrix_x4(u32 & r0, u32 & r1, u32 & r2, u32 & r3, const void * p) {
-    asm volatile("ldmatrix.sync.aligned.m8n8.x4.shared.b16 {%0,%1,%2,%3}, [%4];\n"
-                 : "=r"(r0), "=r"(r1), "=r"(r2), "=r"(r3) : "r"(unsigned(__cvta_generic_to_shared(p))));
+    glimmer_ldmatrix_x4(r0, r1, r2, r3, p);
 }
 __device__ __forceinline__ void cp_async_16(void * s, const void * g) {
-    asm volatile("cp.async.cg.shared.global [%0], [%1], 16;\n" ::
-                 "r"(unsigned(__cvta_generic_to_shared(s))), "l"(g) : "memory");
+    glimmer_cp_async_16(s, g);
 }
 __device__ __forceinline__ void mma_s8(int d[4], u32 a0, u32 a1, u32 a2, u32 a3, u32 b0, u32 b1) {
-    asm volatile("mma.sync.aligned.m16n8k32.row.col.s32.s8.s8.s32 {%0,%1,%2,%3}, {%4,%5,%6,%7}, {%8,%9}, {%0,%1,%2,%3};\n"
-                 : "+r"(d[0]), "+r"(d[1]), "+r"(d[2]), "+r"(d[3])
-                 : "r"(a0), "r"(a1), "r"(a2), "r"(a3), "r"(b0), "r"(b1));
+    glimmer_mma_s8(d, a0, a1, a2, a3, b0, b1);
 }
 __device__ __forceinline__ int swz(int r, int c) { return c ^ ((r >> 2) & 1); }
 
@@ -124,8 +121,7 @@ zip_s8_gemm(const uint4 * __restrict__ w_data, const half2 * __restrict__ w_meta
         int st = step % STAGES;
         if ((step & 3) == 0 && active && tid < BN) {
             const float2 * src = b_stat + (step / 4) * batch + min(batch - 1, col0 + tid);
-            asm volatile("cp.async.ca.shared.global [%0], [%1], 8;" ::
-                "r"(unsigned(__cvta_generic_to_shared(&stat_s[(step / 4) & 1][tid]))), "l"(src) : "memory");
+            glimmer_cp_async_8(&stat_s[(step / 4) & 1][tid], src);
         }
 #pragma unroll
         for (int k = 0; k < NW_LOAD; ++k) {
@@ -135,7 +131,7 @@ zip_s8_gemm(const uint4 * __restrict__ w_data, const half2 * __restrict__ w_meta
         for (int k = 0; k < NB_LOAD; ++k) {
             if (active && tid + k * NT_TH < BN * 4) { cp_async_16(b_dst_base[k] + st * b_stage_elems, b_src[k]); b_src[k] += b_step_stride; }
         }
-        asm volatile("cp.async.commit_group;\n" ::: "memory");
+        GLIMMER_CP_ASYNC_COMMIT();
     };
 
     float sum[MT][NT][4] = {};
@@ -160,7 +156,7 @@ zip_s8_gemm(const uint4 * __restrict__ w_data, const half2 * __restrict__ w_meta
             int st = step % STAGES;
             int pf = step + STAGES - 1;
             // Commit empty groups on the last iteration to drain the pipeline.
-            asm volatile("cp.async.wait_group %0;" :: "n"(STAGES - 2) : "memory");
+            GLIMMER_CP_ASYNC_WAIT(STAGES - 2);
             __syncthreads();
             issue(pf, pf < total_sb);
             const uint4 * swp = &sW[st][0][0];

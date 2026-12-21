@@ -1,7 +1,6 @@
 #pragma once
 
-#include <cuda_fp16.h>
-#include <cuda_runtime.h>
+#include "../glimmer_gpu_compat.cuh"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -153,7 +152,7 @@ __device__ __forceinline__ int read_tail3(const u32 * t4, int lane) {
     return int(__funnelshift_r(lo, hi, off) & 7u);
 }
 
-__global__ void pack_mt(const block * __restrict__ src, u32 * __restrict__ dst, u32 * __restrict__ cursor, int groups) {
+__global__ void GLIMMER_HIP_LAUNCH_BOUNDS(32) pack_mt(const block * __restrict__ src, u32 * __restrict__ dst, u32 * __restrict__ cursor, int groups) {
     __shared__ u32 ends[32], base, t4[4];
     int lane = threadIdx.x, tile_id = blockIdx.x;
     if (lane < 4) t4[lane] = 0;
@@ -290,7 +289,7 @@ __device__ __forceinline__ u32 next3m_nib(const u32 * data, const entry_t * lut,
 //   mode=1: raw block unpack (for bit-exact audit vs GGUF)
 //   mode=2: direct ZipGEMM s8 nibble-interleaved panel unpack -> w_data + w_meta! (ZERO extra reorder pass!)
 template<int mode, int warps = 4>
-__global__ void decode_mt(const u32 * __restrict__ packed, int first_tile, const activation * __restrict__ x,
+__global__ void GLIMMER_HIP_LAUNCH_BOUNDS(warps * 32) decode_mt(const u32 * __restrict__ packed, int first_tile, const activation * __restrict__ x,
                           int groups, float * __restrict__ partial, block * __restrict__ out,
                           uint4 * __restrict__ w_data, half2 * __restrict__ w_meta, int first_row) {
     __shared__ uint16_t lut[MT::slots];
@@ -328,14 +327,11 @@ __global__ void decode_mt(const u32 * __restrict__ packed, int first_tile, const
     const u32 * data = local ? scratch[warp] + skip : payload;
     if (local) {
         for (int j = lane * 4; j < words + skip; j += 128) {
-            asm volatile("cp.async.cg.shared.global [%0], [%1], 16, %2;" ::
-                "r"(unsigned(__cvta_generic_to_shared(&scratch[warp][j]))),
-                "l"(payload - skip + j),
-                "r"(min(16, (words + skip - j) * 4)) : "memory");
+            glimmer_cp_async_16_zfill(&scratch[warp][j], payload - skip + j, min(16, (words + skip - j) * 4));
         }
     }
     for (int j = threadIdx.x; j < MT::slots; j += warps * 32) lut[j] = mt_dec[j];
-    asm volatile("cp.async.wait_all;" ::: "memory");
+    GLIMMER_CP_ASYNC_WAIT_ALL();
     __syncthreads();
 
     u32 p0 = start, p1 = -start - split, p2 = start + split, p3 = -end;

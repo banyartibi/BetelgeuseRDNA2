@@ -5,6 +5,10 @@
   </picture>
 </p>
 
+> **BetelgeuseRDNA2 fork:** ROCm/HIP port for AMD RDNA2 (reference: RX 6800 XT, gfx1030), including the
+> packed Glimmer mode (MT12, ZipVerify, BasinKV) and the DFlash-2 / SoloSpec drafters.
+> See [docs/rdna2-hip.md](docs/rdna2-hip.md). Not affiliated with Betelgeuse-AI.
+
 <h1 align="center">B E T E L G E U S E</h1>
 <p align="center"><sub>α ORIONIS · LOCAL INFERENCE ENGINE</sub></p>
 
