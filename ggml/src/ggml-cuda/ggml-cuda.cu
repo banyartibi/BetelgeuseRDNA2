@@ -5894,8 +5894,16 @@ static bool ggml_backend_cuda_device_supports_op(ggml_backend_dev_t dev, const g
             if (ggml_cuda_internal_op_supported(op)) {
                 return true;
             }
-            return ggml_cuda_info().devices[dev_ctx->device].cc == GGML_CUDA_CC_AMPERE_GA10X &&
-                ggml_cuda_custom_dispatch::get(op).compute != nullptr;
+            {
+                const int cc = ggml_cuda_info().devices[dev_ctx->device].cc;
+#if defined(GGML_USE_HIP)
+                // BetelgeuseRDNA2: the packed Glimmer callbacks are compiled for wave32 RDNA (gfx103x+).
+                const bool custom_ok = GGML_CUDA_CC_IS_AMD(cc) && cc >= GGML_CUDA_CC_RDNA2;
+#else
+                const bool custom_ok = cc == GGML_CUDA_CC_AMPERE_GA10X;
+#endif
+                return custom_ok && ggml_cuda_custom_dispatch::get(op).compute != nullptr;
+            }
         case GGML_OP_MOE_EXPERT_PP:
             return ggml_cuda_moe_expert_pp_fetch != nullptr;
         case GGML_OP_MOE_SLOT_RESOLVE:
