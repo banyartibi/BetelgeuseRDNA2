@@ -360,6 +360,78 @@ struct session {
         }
     }
 
+    void teacher(int pp, int limit, const std::string & task) {
+        GGML_ASSERT(df && !gpu_pick && limit >= 2);
+        const auto input = make_prompt(vocab, pp, task);
+        auto reset = [&]() {
+            llama_memory_clear(llama_get_memory(dft.ctx), true);
+            llama_memory_clear(llama_get_memory(ctx), true);
+            g6basin.reset();
+            prefill_range(input.data(), 0, pp, pp, false);
+            return pick(-1);
+        };
+        tokens reference(1, reset());
+        std::vector<float> logits(size_t(limit - 1) * nv);
+        for (int i = 0; i + 1 < limit; ++i) {
+            g6basin.begin(pp + i, 1, false);
+            submit(pp + i, {reference.back()});
+            reference.push_back(pick(0));
+            std::copy_n(llama_get_logits_ith(ctx, 0), nv, logits.data() + size_t(i) * nv);
+            g6basin.finish(1);
+        }
+        for (int replay = 0; replay < 2; ++replay) {
+            GGML_ASSERT(reset() == reference.front());
+            int mismatches = 0, first = -1, first_delta = -1, rounds = 0;
+            float peak = 0;
+            double verify_ms = 0;
+            for (int i = 0; i + 1 < limit;) {
+                const int pos = pp + i;
+                tokens ids(1, reference[i]);
+                if (replay == 0) {
+                    dft.propose(pos, 15, ids);
+                    ids.resize(1 + policy.choose_dflash_margin(dft.confidence, adapt_thresh));
+                } else {
+                    ids.assign(reference.begin() + i, reference.begin() + std::min(i + 8, limit - 1));
+                }
+                const double begin = now_ms();
+                g6basin.begin(pos, int(ids.size()), false);
+                submit(pos, ids);
+                verify_ms += now_ms() - begin;
+                ++rounds;
+                int n = 0;
+                // Compare only rows with the exact ordinary prefix, even after a different argmax.
+                while (n < int(ids.size()) && i + 1 < limit && ids[n] == reference[i]) {
+                    const float * a = logits.data() + size_t(i) * nv;
+                    const float * b = llama_get_logits_ith(ctx, n);
+                    const auto got = pick(n);
+                    const auto want = reference[++i];
+                    float delta = 0;
+                    for (int v = 0; v < nv; ++v) {
+                        GGML_ASSERT(std::isfinite(a[v]) && std::isfinite(b[v]));
+                        delta = std::max(delta, fabsf(a[v] - b[v]));
+                    }
+                    if (delta && first_delta < 0) first_delta = i;
+                    if (got != want) {
+                        if (first < 0) first = i;
+                        ++mismatches;
+                    }
+                    if (got != want || i <= 2 || i == 86) {
+                        printf("teacher pos=%d rows=%zu row=%d max_abs=%.8g want=%d got=%d base=%.6f/%.6f verify=%.6f/%.6f\n",
+                               i, ids.size(), n, delta, want, got, a[want], a[got], b[want], b[got]);
+                    }
+                    peak = std::max(peak, delta);
+                    ++n;
+                }
+                if (n < int(ids.size())) rollback(pos + n);
+                g6basin.finish(n);
+                if (!replay) dft.inject(pos, n);
+            }
+            printf("teacher mode=%s task=%s compared=%d first_delta=%d max_abs=%.8g first_argmax=%d mismatches=%d verify_ms=%.3f\n",
+                   replay ? "fixed8" : "da2", task.c_str(), limit - 1, first_delta, peak, first, mismatches, verify_ms / rounds);
+            if (getenv("G06_ASSERT_PARITY")) GGML_ASSERT(first_delta < 0);
+        }
+    }
+
     // Debug top-5 logits at mismatch positions for Phase F prose investigation.
     void prose_debug(int pp, int limit) {
         auto input = make_prompt(vocab, pp, "prose");
@@ -493,6 +565,8 @@ int main(int argc, char ** argv) {
 
     if (getenv("G06_PREFLIGHT")) {
         printf("PREFLIGHT_OK pp=%d n_ctx=%u\n", pp, cp.n_ctx);
+    } else if (getenv("G06_TEACHER")) {
+        s.teacher(pp, tg, argv[5]);
     } else if (getenv("G06_PROSE_DEBUG")) {
         s.prose_debug(pp, tg);
     } else if (const char * ckpts_env = getenv("G06_CKPTS")) {

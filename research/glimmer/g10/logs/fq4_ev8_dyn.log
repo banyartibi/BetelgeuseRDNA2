@@ -1,0 +1,76 @@
+0.00.000.860 I bel config: ctx=1056768 kv=f16/f16 placement=host host_mib=0 hot_mib=0 expert_cache_mib=0 prefill_min=512 prefill_ubatch=0 graph_min_free_mib=256 verify=sequential
+0.00.000.919 I srv  llama_server: initializing ...
+0.00.093.382 I cmn  common_param: common_params_print_info: verbosity = 3 (adjust with the `-lv N` CLI arg)
+0.00.093.523 W srv  server_setup: security: no API key is set and CORS allows all origins (see https://github.com/ggml-org/llama.cpp/pull/25655)
+0.00.350.230 W llama_model_loader: unknown type fq4_g256
+0.00.485.098 W load: setting token '<|message|>' (200023) attribute to USER_DEFINED (16), old attributes: 8
+0.00.488.036 W load: setting token '<|start|>' (200022) attribute to USER_DEFINED (16), old attributes: 8
+0.00.505.681 W llama_model_loader: tensor overrides to CPU are used with mmap enabled - consider using --load-mode none for better performance
+0.10.164.593 W llama_context: n_ctx_seq (1056768) > n_ctx_train (1048576) -- possible training context overflow
+0.10.463.227 W load: setting token '<|message|>' (200023) attribute to USER_DEFINED (16), old attributes: 8
+0.10.466.111 W load: setting token '<|start|>' (200022) attribute to USER_DEFINED (16), old attributes: 8
+glimmer: MT12 mode=da2 context=1056768 batch=256 basin=4 DMA=4 ZipVerify=1 draft=43224.gguf ngram=0 trace=1
+0.12.878.951 I srv  init_glimmer: Glimmer: images enabled, projector on the CPU (dynamic GPU on demand)
+0.12.889.686 I srv  server_run_i: model loaded
+0.12.892.020 I srv  server_on_li: listening on http://127.0.0.1:9931
+0.15.009.587 I slot       select: id  0 | task -1 | selected slot by LRU, n_tokens = 0, t_last = -1
+glimmer mmproj: prepare step draft_released pos_max=-1 state_bytes=0
+glimmer mmproj: prepare step fq4_buffers_evicted bytes=1575842600
+glimmer mmproj: evicted 1502.8 MiB free_mib=3078.9 needed_mib=2783 ok=1
+glimmer mmproj: loading GPU projector...
+glimmer mmproj: GPU projector load ok
+0.18.807.717 W load: setting token '<|message|>' (200023) attribute to USER_DEFINED (16), old attributes: 8
+0.18.810.603 W load: setting token '<|start|>' (200022) attribute to USER_DEFINED (16), old attributes: 8
+glimmer mmproj: restored target+draft residency free_mib=88.9
+glimmer mmproj: prepare step draft_released pos_max=3241 state_bytes=10324616
+glimmer mmproj: prepare step fq4_buffers_evicted bytes=1575842600
+glimmer mmproj: evicted 1502.8 MiB free_mib=3070.9 needed_mib=2783 ok=1
+glimmer mmproj: loading GPU projector...
+glimmer mmproj: GPU projector load ok
+0.27.081.228 W load: setting token '<|message|>' (200023) attribute to USER_DEFINED (16), old attributes: 8
+0.27.084.152 W load: setting token '<|start|>' (200022) attribute to USER_DEFINED (16), old attributes: 8
+glimmer mmproj: restored target+draft residency free_mib=86.9
+glimmer_round: phase=final drafter=dflash pos=3505 width=7 rows=8 committed=6 accepted=5 acceptance=0.71429 proposal_ms=91.458 verify_ms=88.859 total_ms=188.923 tps=31.76
+glimmer_round: phase=transition drafter=dflash pos=3511 width=7 rows=8 committed=2 accepted=1 acceptance=0.14286 proposal_ms=10.917 verify_ms=84.357 total_ms=97.363 tps=20.54
+glimmer: mode=da2 pp=3505 cached=0 pp_ms=12821.57 emitted=8 rounds=2 commit=4.000 proposal_ms/rd=51.188 verify_ms/rd=86.608 decode_ms=286.34 free_mib=70.94
+0.28.117.759 I slot print_timing: id  0 | task 0 | prompt eval time =   12821.57 ms /  3505 tokens (    3.66 ms per token,   273.37 tokens per second)
+0.28.117.762 I slot print_timing: id  0 | task 0 |        eval time =     286.34 ms /     8 tokens (   40.91 ms per token,    24.45 tokens per second)
+0.28.117.762 I slot print_timing: id  0 | task 0 |       total time =   13107.91 ms /  3513 tokens
+0.28.117.764 I slot print_timing: id  0 | task 0 |    graphs reused =          0
+0.28.117.768 I slot print_timing: id  0 | task 0 |   graph reallocs =          0    /     0        (same size) / (changed size)
+0.28.117.769 I slot print_timing: id  0 | task 0 | draft acceptance = 0.42857 (    6 accepted /    14 generated), mean len =  4.00
+0.28.118.318 I slot      release: id  0 | task 0 | stop processing: n_tokens = 3505, truncated = 0
+0.28.246.379 I slot       select: id  0 | task -1 | selected slot by LRU, n_tokens = 3505, t_last = 18549338922
+glimmer mmproj: prepare step draft_released pos_max=-1 state_bytes=0
+glimmer mmproj: prepare step fq4_buffers_evicted bytes=1575842600
+glimmer mmproj: evicted 1502.8 MiB free_mib=3070.9 needed_mib=2783 ok=1
+glimmer mmproj: loading GPU projector...
+glimmer mmproj: GPU projector load ok
+0.31.136.561 W load: setting token '<|message|>' (200023) attribute to USER_DEFINED (16), old attributes: 8
+0.31.139.639 W load: setting token '<|start|>' (200022) attribute to USER_DEFINED (16), old attributes: 8
+glimmer mmproj: restored target+draft residency free_mib=86.9
+glimmer mmproj: prepare step draft_released pos_max=1189 state_bytes=4390232
+glimmer mmproj: prepare step fq4_buffers_evicted bytes=1575842600
+glimmer mmproj: evicted 1502.8 MiB free_mib=3070.9 needed_mib=2783 ok=1
+glimmer mmproj: loading GPU projector...
+glimmer mmproj: GPU projector load ok
+0.36.648.205 W load: setting token '<|message|>' (200023) attribute to USER_DEFINED (16), old attributes: 8
+0.36.651.181 W load: setting token '<|start|>' (200022) attribute to USER_DEFINED (16), old attributes: 8
+glimmer mmproj: restored target+draft residency free_mib=86.9
+glimmer mmproj: prepare step draft_released pos_max=2215 state_bytes=10324616
+glimmer mmproj: prepare step fq4_buffers_evicted bytes=1575842600
+glimmer mmproj: evicted 1502.8 MiB free_mib=3070.9 needed_mib=2783 ok=1
+glimmer mmproj: loading GPU projector...
+glimmer mmproj: GPU projector load ok
+0.39.862.764 W load: setting token '<|message|>' (200023) attribute to USER_DEFINED (16), old attributes: 8
+0.39.865.529 W load: setting token '<|start|>' (200022) attribute to USER_DEFINED (16), old attributes: 8
+glimmer mmproj: restored target+draft residency free_mib=86.9
+glimmer_round: phase=transition drafter=dflash pos=2479 width=15 rows=16 committed=12 accepted=11 acceptance=0.73333 proposal_ms=11.522 verify_ms=95.928 total_ms=121.418 tps=98.83
+glimmer: mode=da2 pp=2479 cached=0 pp_ms=12339.34 emitted=12 rounds=1 commit=12.000 proposal_ms/rd=11.522 verify_ms/rd=95.928 decode_ms=121.43 free_mib=70.94
+0.40.707.440 I slot print_timing: id  0 | task 1 | prompt eval time =   12339.34 ms /  2479 tokens (    4.98 ms per token,   200.90 tokens per second)
+0.40.707.443 I slot print_timing: id  0 | task 1 |        eval time =     121.43 ms /    12 tokens (   11.04 ms per token,    90.58 tokens per second)
+0.40.707.443 I slot print_timing: id  0 | task 1 |       total time =   12460.78 ms /  2491 tokens
+0.40.707.444 I slot print_timing: id  0 | task 1 |    graphs reused =          0
+0.40.707.444 I slot print_timing: id  0 | task 1 |   graph reallocs =          0    /     0        (same size) / (changed size)
+0.40.707.448 I slot print_timing: id  0 | task 1 | draft acceptance = 0.73333 (   11 accepted /    15 generated), mean len = 12.00
+0.40.708.017 I slot      release: id  0 | task 1 | stop processing: n_tokens = 2479, truncated = 0

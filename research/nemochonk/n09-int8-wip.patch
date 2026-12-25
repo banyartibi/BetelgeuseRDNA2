@@ -1,0 +1,335 @@
+diff --git a/ggml/src/ggml-cuda/internal-ops.cu b/ggml/src/ggml-cuda/internal-ops.cu
+index 11a190df1..66c5642a9 100644
+--- a/ggml/src/ggml-cuda/internal-ops.cu
++++ b/ggml/src/ggml-cuda/internal-ops.cu
+@@ -306,6 +306,87 @@ static void nemo_bf16win_mm(ggml_backend_cuda_context & ctx, ggml_tensor * dst)
+     }
+ }
+ 
++// Group maxima are BF16 magnitudes. Pulsar stores their integer deltas in a separate bit stream.
++static __device__ __forceinline__ float nemo_i8_scale(const uint32_t * scales, int group, int bits, int base) {
++    const unsigned bit = (unsigned) group * bits;
++    const unsigned pair = __funnelshift_r(scales[bit / 32], scales[bit / 32 + 1], bit % 32);
++    const unsigned code = pair & ((1u << bits) - 1);
++    return __uint_as_float((code ? base + code : 0u) << 16) * (1.0f / 127.0f);
++}
++
++template<bool dp4a>
++static __global__ void nemo_i8_mm_kernel(const int * __restrict__ weights, const uint32_t * __restrict__ scales,
++        const float4 * __restrict__ x, float * __restrict__ dst, int rows, int cols, int group, int bits, int base) {
++    const int row = (blockIdx.x * blockDim.x + threadIdx.x) / 32;
++    if (row >= rows) {
++        return;
++    }
++    const int lane = threadIdx.x % 32;
++    float dot = 0.0f;
++#pragma unroll 4
++    for (int c = lane; c < cols / 4; c += 32) {
++        const int i = row * (cols / 4) + c;
++        const float scale = nemo_i8_scale(scales, group == 32 ? i / 8 : row, bits, base);
++        const int q = weights[i];
++        const float4 a = x[blockIdx.y * (cols / 4) + c];
++        if (dp4a) {
++            float m = fmaxf(fmaxf(fabsf(a.x), fabsf(a.y)), fmaxf(fabsf(a.z), fabsf(a.w)));
++#pragma unroll
++            for (int s = 4; s; s >>= 1) {
++                m = fmaxf(m, __shfl_xor_sync(0xffffffffu, m, s));
++            }
++            const float inv = m > 0 ? 127.0f / m : 0.0f;
++            const int v = (__float2int_rn(a.x * inv) & 255) | ((__float2int_rn(a.y * inv) & 255) << 8) |
++                          ((__float2int_rn(a.z * inv) & 255) << 16) | ((unsigned) __float2int_rn(a.w * inv) << 24);
++            dot = fmaf(float(__dp4a(q, v, 0)), scale * (m / 127.0f), dot);
++        } else {
++            float sum = float(int8_t(q)) * a.x;
++            sum = fmaf(float(int8_t(q >> 8)), a.y, sum);
++            sum = fmaf(float(int8_t(q >> 16)), a.z, sum);
++            sum = fmaf(float(int8_t(q >> 24)), a.w, sum);
++            dot = fmaf(sum, scale, dot);
++        }
++    }
++    for (int offset = 16; offset; offset >>= 1) {
++        dot += __shfl_down_sync(0xffffffffu, dot, offset);
++    }
++    if (lane == 0) {
++        dst[blockIdx.y * rows + row] = dot;
++    }
++}
++
++static bool nemo_i8_supported(const ggml_tensor * op) {
++    const auto * x = op->src[0];
++    const auto * w = op->src[1];
++    const auto * scales = op->src[2];
++    const int * p = op->op_params + GGML_INTERNAL_OP_PARAMS;
++    return x && w && scales && ggml_is_matrix(x) && ggml_is_matrix(op) && ggml_is_contiguous(x) &&
++        ggml_is_contiguous(op) && ggml_is_contiguous(w) && ggml_is_contiguous(scales) &&
++        x->type == GGML_TYPE_F32 && op->type == GGML_TYPE_F32 && w->type == GGML_TYPE_I8 && scales->type == GGML_TYPE_I32 &&
++        x->ne[0] > 0 && x->ne[0] % 128 == 0 && x->ne[1] >= 0 && x->ne[1] <= 65535 && op->ne[1] == x->ne[1] &&
++        op->ne[0] > 0 && op->ne[0] <= INT32_MAX / x->ne[0] && ggml_nelements(w) == op->ne[0] * x->ne[0] &&
++        ggml_nelements(x) <= INT32_MAX && ggml_nelements(op) <= INT32_MAX && (p[0] == 32 || p[0] == x->ne[0]) &&
++        p[1] > 0 && p[1] <= 16 && ggml_nelements(scales) >= (ggml_nelements(w) / p[0] * p[1] + 31) / 32 + 1;
++}
++
++static void nemo_i8_mm(ggml_backend_cuda_context & ctx, ggml_tensor * dst) {
++    if (ggml_is_empty(dst)) {
++        return;
++    }
++    const int * p = dst->op_params + GGML_INTERNAL_OP_PARAMS;
++    const dim3 grid((dst->ne[0] + 3) / 4, dst->ne[1]);
++    auto launch = [&](auto dp4a) {
++        nemo_i8_mm_kernel<decltype(dp4a)::value><<<grid, 128, 0, ctx.stream()>>>(
++            (const int *) dst->src[1]->data, (const uint32_t *) dst->src[2]->data, (const float4 *) dst->src[0]->data,
++            (float *) dst->data, dst->ne[0], dst->src[0]->ne[0], p[0], p[1], p[2]);
++    };
++    if (p[3]) {
++        launch(std::true_type{});
++    } else {
++        launch(std::false_type{});
++    }
++}
++
+ struct ggml_cuda_internal_op {
+     const char * id;
+     bool (*supported)(const ggml_tensor * op);
+@@ -314,6 +395,7 @@ struct ggml_cuda_internal_op {
+ 
+ static const ggml_cuda_internal_op ggml_cuda_internal_ops[] = {
+     { "ggml_internal_saxpy", ggml_cuda_internal_saxpy_supported, ggml_cuda_internal_saxpy },
++    { "nemo_i8_mm", nemo_i8_supported, nemo_i8_mm },
+     { "nemo_bf16win_native", nemo_bf16win_mm_supported, nemo_bf16win_mm },
+     { "nemo_bf16win_mm", nemo_bf16win_mm_supported, nemo_bf16win_mm },
+ };
+diff --git a/src/llama-nemo-bf16win.cpp b/src/llama-nemo-bf16win.cpp
+index dfbb2268e..3abd32d54 100644
+--- a/src/llama-nemo-bf16win.cpp
++++ b/src/llama-nemo-bf16win.cpp
+@@ -10,6 +10,7 @@
+ 
+ #include <algorithm>
+ #include <cstring>
++#include <cmath>
+ #include <cstdlib>
+ #include <stdexcept>
+ #include <unordered_map>
+@@ -85,6 +86,83 @@ struct llama_nemo_bf16win::impl {
+ #endif
+     }
+ 
++    static unsigned group_peak(const uint16_t * src, int group) {
++        unsigned peak = 0;
++        for (int j = 0; j < group; ++j) {
++            peak = std::max(peak, src[j] & 0x7fffu);
++        }
++        return peak;
++    }
++
++    void plan_i8(ggml_tensor * w, device_store & ds) {
++        if (!ggml_backend_buffer_is_host(w->buffer) || w->ne[0] % 128 || !ggml_is_matrix(w)) {
++            throw std::runtime_error("N09 needs host-mapped, aligned matrices: " + std::string(w->name));
++        }
++        const auto * src = (const uint16_t *) w->data;
++        const int n = ggml_nelements(w);
++        llama_nemo_bf16win_entry e;
++        e.group = enabled("BEL_NEMO_I8_ROW") ? w->ne[0] : 32;
++        e.dp4a = enabled("BEL_NEMO_I8_DP4A");
++        unsigned lo = 0x7fff, hi = 0;
++        for (int i = 0; i < n; i += e.group) {
++            const unsigned peak = group_peak(src + i, e.group);
++            if (peak) {
++                lo = std::min(lo, peak);
++                hi = std::max(hi, peak);
++            }
++        }
++        if (hi >= 0x7f80 || (hi && lo < 0x0800)) {
++            throw std::runtime_error("N09 unsupported weight range: " + std::string(w->name));
++        }
++        e.bits = 16;
++        if (enabled("BEL_NEMO_I8_PULSAR")) {
++            e.base = hi ? lo - 1 : 0;
++            e.bits = 1;
++            while ((1u << e.bits) <= hi - e.base) {
++                ++e.bits;
++            }
++        }
++        const int words = ((n / e.group) * e.bits + 31) / 32 + 1;
++        e.raw = ggml_new_tensor_1d(ds.ctx.get(), GGML_TYPE_I8, n);
++        e.codes = ggml_new_tensor_1d(ds.ctx.get(), GGML_TYPE_I32, words);
++        ggml_set_name(e.raw, (std::string(w->name) + ".i8").c_str());
++        ggml_set_name(e.codes, (std::string(w->name) + ".peaks").c_str());
++        planned.push_back({w, {}, e});
++        entries[w] = e;
++        packed += n + words * sizeof(uint32_t);
++        saved += n - words * sizeof(uint32_t);
++        LLAMA_LOG_INFO("N09 %s n=%d group=%d bits=%d words=%d dp4a=%d\n", w->name, n, e.group, e.bits, words, e.dp4a);
++    }
++
++    static void upload_i8(const planned_matrix & pm, const uint16_t * src) {
++        const auto & e = pm.e;
++        const int n = ggml_nelements(e.raw);
++        std::vector<int8_t> q(n);
++        std::vector<uint32_t> data(ggml_nelements(e.codes));
++        for (int i = 0; i < n; i += e.group) {
++            const unsigned peak = group_peak(src + i, e.group);
++            const float inv = peak ? 127.0f / ggml_bf16_to_fp32({(uint16_t) peak}) : 0.0f;
++            for (int j = 0; j < e.group; ++j) {
++                q[i + j] = (int8_t) std::nearbyint(ggml_bf16_to_fp32({src[i + j]}) * inv);
++            }
++            const unsigned bit = (i / e.group) * e.bits;
++            const uint64_t pair = uint64_t(peak ? peak - e.base : 0) << (bit % 32);
++            data[bit / 32] |= uint32_t(pair);
++            data[bit / 32 + 1] |= uint32_t(pair >> 32);
++        }
++        // Verify the completed stream, including fields that straddle two words.
++        for (int i = 0; i < n; i += e.group) {
++            const unsigned bit = (i / e.group) * e.bits;
++            const uint64_t pair = data[bit / 32] | (uint64_t(data[bit / 32 + 1]) << 32);
++            const unsigned code = (pair >> (bit % 32)) & ((1u << e.bits) - 1);
++            if ((code ? e.base + code : 0u) != group_peak(src + i, e.group)) {
++                throw std::runtime_error("N09 scale mismatch");
++            }
++        }
++        ggml_backend_tensor_set(e.raw, q.data(), 0, q.size());
++        ggml_backend_tensor_set(e.codes, data.data(), 0, data.size() * sizeof(uint32_t));
++    }
++
+     void plan_one(ggml_tensor * w, device_store & ds) {
+         const int64_t cols = w->ne[0];
+         const int64_t rows = w->ne[1];
+@@ -132,6 +210,11 @@ struct llama_nemo_bf16win::impl {
+             std::vector<uint16_t> scratch;
+             const uint16_t * src = tensor_host_view(pm.w, scratch);
+ 
++            if (pm.e.group) {
++                upload_i8(pm, src);
++                release_mmap_pages(pm.w);
++                continue;
++            }
+             nemo_bf16win_packed p;
+             if (!nemo_bf16win_encode(src, pm.info.rows, pm.info.cols, p, pm.e.paired) || !nemo_bf16win_verify(p, src)) {
+                 throw std::runtime_error("nemo_bf16win: exact reconstruction failed for " + std::string(pm.w->name));
+@@ -160,18 +243,26 @@ llama_nemo_bf16win::llama_nemo_bf16win(const llama_model & model,
+     if (no_alloc) {
+         return; // memory-fit probe contexts carry dummy buffers; packing is a no-op there
+     }
+-    struct target { ggml_tensor * w; ggml_backend_dev_t dev; };
++    const char * env = std::getenv("BEL_NEMO_INT8");
++    const std::string mode = env ? env : "";
++    const bool full = mode == "full";
++    const bool late = mode == "late";
++    if (!mode.empty() && !full && !late && mode != "dense" && mode != "head") {
++        throw std::runtime_error("BEL_NEMO_INT8: expected full, late, dense or head");
++    }
++    struct target { ggml_tensor * w; ggml_backend_dev_t dev; bool i8; };
+     std::vector<target> targets;
+     if (pack_head && impl::kernel_eligible(model.output)) {
+-        targets.push_back({ model.output, model.dev_output() });
++        targets.push_back({ model.output, model.dev_output(), !mode.empty() });
+     }
+-    if (pack_dense) {
+-        for (size_t il = 0; il < model.layers.size(); ++il) {
++    const size_t first = late ? model.layers.size() / 2 : 0;
++    if (pack_dense || late) {
++        for (size_t il = pack_dense ? 0 : first; il < model.layers.size(); ++il) {
+             const auto & l = model.layers[il];
+             for (ggml_tensor * w : { l.ffn_up_shexp, l.ffn_down_shexp, l.ffn_latent_down,
+                                      l.ffn_latent_up, l.ffn_up, l.ffn_down }) {
+                 if (impl::kernel_eligible(w)) {
+-                    targets.push_back({ w, model.dev_layer((int) il) });
++                    targets.push_back({ w, model.dev_layer((int) il), full || (late && il >= first) || mode == "dense" });
+                 }
+             }
+         }
+@@ -180,15 +271,15 @@ llama_nemo_bf16win::llama_nemo_bf16win(const llama_model & model,
+     if (projections && !enabled("BEL_NEMO_BF16_EXACT")) {
+         throw std::runtime_error("BEL_NEMO_BF16_PROJECTIONS needs BEL_NEMO_BF16_EXACT");
+     }
+-    if (projections) {
+-        for (size_t il = 0; il < model.layers.size(); ++il) {
++    if (projections || full || late) {
++        for (size_t il = projections ? 0 : first; il < model.layers.size(); ++il) {
+             const auto & l = model.layers[il];
+             for (ggml_tensor * w : { l.wq, l.wk, l.wv, l.wo, l.wg }) {
+                 if (impl::kernel_eligible(w)) {
+                     if (!ggml_backend_buffer_is_host(w->buffer)) {
+                         throw std::runtime_error("Map projection to CPU before packing: " + std::string(w->name));
+                     }
+-                    targets.push_back({ w, model.dev_layer((int) il) });
++                    targets.push_back({ w, model.dev_layer((int) il), full || (late && il >= first) });
+                 }
+             }
+         }
+@@ -223,10 +314,14 @@ llama_nemo_bf16win::llama_nemo_bf16win(const llama_model & model,
+     }
+ 
+     for (const auto & t : targets) {
+-        if (enabled("BEL_NEMO_BF16_EXACT") && std::strcmp(ggml_backend_dev_name(t.dev), "CUDA0") != 0) {
++        if ((t.i8 || enabled("BEL_NEMO_BF16_EXACT")) && std::strcmp(ggml_backend_dev_name(t.dev), "CUDA0") != 0) {
+             throw std::runtime_error("N09 requires CUDA0");
+         }
+-        pimpl->plan_one(t.w, pimpl->by_device[t.dev]);
++        if (t.i8) {
++            pimpl->plan_i8(t.w, pimpl->by_device[t.dev]);
++        } else {
++            pimpl->plan_one(t.w, pimpl->by_device[t.dev]);
++        }
+     }
+     for (auto & [dev, ds] : pimpl->by_device) {
+         (void) dev;
+@@ -236,6 +331,12 @@ llama_nemo_bf16win::llama_nemo_bf16win(const llama_model & model,
+         }
+     }
+     pimpl->upload_streaming();
++    if (!mode.empty()) {
++        for (const auto & item : pimpl->by_device) {
++            LLAMA_LOG_INFO("N09 allocated=%zu payload=%zu source=%zu matrices=%zu\n", ggml_backend_buffer_get_size(item.second.buf.get()),
++                           pimpl->packed, pimpl->packed + pimpl->saved, targets.size());
++        }
++    }
+     LLAMA_LOG_INFO("%s: packed %zu matrices, %.1f MiB packed (saved %.1f MiB vs BF16)\n",
+                    __func__, targets.size(), pimpl->packed / 1048576.0, pimpl->saved / 1048576.0);
+ }
+diff --git a/src/llama-nemo-bf16win.h b/src/llama-nemo-bf16win.h
+index 3b2a73d1c..7a5553547 100644
+--- a/src/llama-nemo-bf16win.h
++++ b/src/llama-nemo-bf16win.h
+@@ -12,8 +12,7 @@ struct ggml_tensor;
+ // Packed BF16 exponent-window copies of selected dense weights, resident on
+ // the device each source tensor belongs to. Originals stay where the loader
+ // put them (the caller keeps them on the host buffer; see common.cpp env
+-// overrides) so enabling this never holds both copies on device. Every
+-// packed matrix is verified byte-exact against its source before upload.
++// overrides) so enabling this never holds both copies on device. BF16 packing is exact. N09 INT8 quantization is lossy.
+ struct llama_nemo_bf16win_entry {
+     ggml_tensor * raw     = nullptr; // I8 [rows*padded]
+     ggml_tensor * codes   = nullptr; // I8
+@@ -22,6 +21,9 @@ struct llama_nemo_bf16win_entry {
+     uint32_t      base    = 0;
+     int64_t       padded  = 0;
+     bool          paired  = false;
++    int           group   = 0; // Nonzero for the experimental INT8 path.
++    int           bits    = 0;
++    bool          dp4a    = false;
+ };
+ 
+ class llama_nemo_bf16win {
+diff --git a/src/models/nemochonk.cpp b/src/models/nemochonk.cpp
+index 689fd92f3..aeceb49b5 100644
+--- a/src/models/nemochonk.cpp
++++ b/src/models/nemochonk.cpp
+@@ -393,6 +393,17 @@ ggml_tensor * llama_model_nemochonk::graph::mm_bf16win(ggml_tensor * w, ggml_ten
+     if (!ggml_is_contiguous(x)) {
+         x = ggml_cont(ctx0, x);
+     }
++    if (e->group) {
++        static char op_id[] = "nemo_i8_mm";
++        ggml_tensor * args[] = { x, e->raw, e->codes };
++        auto * dst = ggml_custom_4d(ctx0, GGML_TYPE_F32, w->ne[1], x->ne[1], 1, 1, args, 3, nullptr, 1, op_id);
++        int32_t * p = dst->op_params + GGML_INTERNAL_OP_PARAMS;
++        p[0] = e->group;
++        p[1] = e->bits;
++        p[2] = e->base;
++        p[3] = e->dp4a;
++        return dst;
++    }
+     ggml_tensor * args[5] = { x, e->raw, e->codes, e->offsets, e->escapes };
+     static char native[] = "nemo_bf16win_native";
+     static char regular[] = "nemo_bf16win_mm";

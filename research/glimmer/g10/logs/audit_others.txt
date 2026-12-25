@@ -1,0 +1,191 @@
+== /home/zyxciss/Models/Muse-Glimmer-1.5-30B-FQ4-G256.gguf size=14381453504
+  GGUF.version: 3
+  GGUF.tensor_count: 731
+  GGUF.kv_count: 30
+  general.architecture: 'muse-glimmer'
+  general.name: 'Muse-Glimmer-1.5-30B-INT4'
+  general.file_type: 1024
+  muse-glimmer.block_count: 52
+  muse-glimmer.context_length: 1048576
+  muse-glimmer.embedding_length: 6656
+  muse-glimmer.feed_forward_length: 19968
+  muse-glimmer.attention.head_count: 32
+  muse-glimmer.attention.head_count_kv: 2
+  muse-glimmer.attention.key_length: 128
+  muse-glimmer.attention.value_length: 128
+  muse-glimmer.attention.layer_norm_rms_epsilon: 9.999999747378752e-06
+  muse-glimmer.rope.freq_base: 500000.0
+  muse-glimmer.final_logit_softcapping: 20.0
+  muse-glimmer.logit_scale: 0.1961161345243454
+  muse-glimmer.attention.sliding_window: 2048
+  muse-glimmer.attention.sliding_window_pattern: [True, True, True, False, True, True, True, False, True, True, True, False, True, True, True, False, True, True, True, False, True, True, True, False, True, True, True, False, True, True, True, False, True, True, True, False, True, True, True, False, True, True, True, False, True, True, True, False, True, True, True, False]
+  muse-glimmer.vocab_size: 202048
+  tokenizer.ggml.model: 'gpt2'
+  tokenizer.ggml.pre: 'llama-bpe'
+  tokenizer.ggml.tokens: len=202048 type_array?
+  tokenizer.ggml.scores: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,...
+  tokenizer.ggml.token_type: len=202048 type_array?
+  tokenizer.ggml.merges: len=439802 type_array?
+  tokenizer.ggml.bos_token_id: 200000
+  tokenizer.ggml.eos_token_id: 200001
+  tokenizer.ggml.padding_token_id: 200018
+  tokenizer.ggml.add_bos_token: True
+  tokenizer.ggml.eot_token_id: 200008
+  tokenizer.chat_template: '{%- set tools = tools | default(none) -%}\n{%- set add_generation_prompt = add_generation_prompt | default(false) -%}\n{%- set reasoning_effort = reasoning_effort | default(\'xhigh\', true) -%}\n{%- set cutoff_date = cutoff_date | default(\'2026-02-28\') -%}\n{%- set current_date = current_date | default(strftime_now(\'%Y-%m-%d\') if strftime_now is defined else none) -%}\n{%- set reasoning_effort_map = {\'low\': 8, \'medium\': 32, \'high\': 256, \'xhigh\': 512} -%}\n{%- if not (reasoning_effor...
+  tensors=731
+  TYPE 0: tensors=313 elems=1404416 payload_bytes=5617664 bpw_payload=32.0000
+  TYPE 44: tensors=418 elems=27853389824 payload_bytes=14361904128 bpw_payload=4.1250
+  TOTAL elems=27854794240 payload=14367521792 eff_bpw_filepayload=4.1264 file_bpw=4.1304
+  first names: ['blk.0.attn_norm.weight', 'blk.0.post_attention_norm.weight', 'blk.0.post_ffw_norm.weight', 'blk.0.ffn_norm.weight', 'blk.1.attn_norm.weight', 'blk.1.post_attention_norm.weight', 'blk.1.post_ffw_norm.weight', 'blk.1.ffn_norm.weight', 'blk.10.attn_norm.weight', 'blk.10.post_attention_norm.weight']
+  sample shapes:
+    blk.0.attn_norm.weight shape=[np.uint64(6656)] type=0 bytes=26624 offset=13931712
+    blk.0.post_attention_norm.weight shape=[np.uint64(6656)] type=0 bytes=26624 offset=13958336
+    blk.0.post_ffw_norm.weight shape=[np.uint64(6656)] type=0 bytes=26624 offset=13984960
+    blk.0.ffn_norm.weight shape=[np.uint64(6656)] type=0 bytes=26624 offset=14011584
+    blk.1.attn_norm.weight shape=[np.uint64(6656)] type=0 bytes=26624 offset=14038208
+    blk.1.post_attention_norm.weight shape=[np.uint64(6656)] type=0 bytes=26624 offset=14064832
+    blk.1.post_ffw_norm.weight shape=[np.uint64(6656)] type=0 bytes=26624 offset=14091456
+    blk.1.ffn_norm.weight shape=[np.uint64(6656)] type=0 bytes=26624 offset=14118080
+    blk.10.attn_norm.weight shape=[np.uint64(6656)] type=0 bytes=26624 offset=14144704
+    blk.10.post_attention_norm.weight shape=[np.uint64(6656)] type=0 bytes=26624 offset=14171328
+    blk.10.post_ffw_norm.weight shape=[np.uint64(6656)] type=0 bytes=26624 offset=14197952
+    blk.10.ffn_norm.weight shape=[np.uint64(6656)] type=0 bytes=26624 offset=14224576
+    blk.11.attn_norm.weight shape=[np.uint64(6656)] type=0 bytes=26624 offset=14251200
+    blk.11.post_attention_norm.weight shape=[np.uint64(6656)] type=0 bytes=26624 offset=14277824
+    blk.11.post_ffw_norm.weight shape=[np.uint64(6656)] type=0 bytes=26624 offset=14304448
+  last names: ['blk.8.attn_q.weight', 'blk.8.attn_v.weight', 'blk.9.ffn_down.weight', 'blk.9.ffn_gate.weight', 'blk.9.ffn_up.weight', 'blk.9.attn_gate.weight', 'blk.9.attn_k.weight', 'blk.9.attn_output.weight', 'blk.9.attn_q.weight', 'blk.9.attn_v.weight']
+  contains fc.weight: [] count=0
+  contains token_embd.weight: ['token_embd.weight'] count=1
+  contains output.weight: ['output.weight', 'blk.0.attn_output.weight', 'blk.1.attn_output.weight', 'blk.10.attn_output.weight', 'blk.11.attn_output.weight'] count=53
+  assistant/fc-like: []
+== /home/zyxciss/.cache/glimmer-g05/43224.gguf size=1337020864
+  GGUF.version: 3
+  GGUF.tensor_count: 81
+  GGUF.kv_count: 36
+  general.architecture: 'dflash'
+  general.name: 'Glimmer-1.5-QAD-DFlash2'
+  dflash.block_count: 5
+  dflash.context_length: 1048576
+  dflash.embedding_length: 6656
+  dflash.feed_forward_length: 19968
+  dflash.attention.head_count: 32
+  dflash.attention.head_count_kv: 8
+  dflash.attention.key_length: 128
+  dflash.attention.value_length: 128
+  dflash.attention.layer_norm_rms_epsilon: 9.999999747378752e-06
+  dflash.rope.freq_base: 500000.0
+  dflash.attention.sliding_window: 2048
+  dflash.attention.sliding_window_pattern: [True, True, True, True, True]
+  dflash.attention.causal: False
+  dflash.logit_scale: 1.0
+  dflash.vocab_size: 202048
+  tokenizer.ggml.model: 'gpt2'
+  tokenizer.ggml.pre: 'llama-bpe'
+  tokenizer.ggml.tokens: len=202048 type_array?
+  tokenizer.ggml.scores: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,...
+  tokenizer.ggml.token_type: len=202048 type_array?
+  tokenizer.ggml.merges: len=439802 type_array?
+  tokenizer.ggml.bos_token_id: 200000
+  tokenizer.ggml.eos_token_id: 200001
+  tokenizer.ggml.padding_token_id: 200018
+  tokenizer.ggml.add_bos_token: True
+  tokenizer.ggml.eot_token_id: 200008
+  tokenizer.chat_template: '{%- set tools = tools | default(none) -%}\n{%- set add_generation_prompt = add_generation_prompt | default(false) -%}\n{%- set reasoning_effort = reasoning_effort | default(\'xhigh\', true) -%}\n{%- set cutoff_date = cutoff_date | default(\'2026-02-28\') -%}\n{%- set current_date = current_date | default(strftime_now(\'%Y-%m-%d\') if strftime_now is defined else none) -%}\n{%- set reasoning_effort_map = {\'low\': 8, \'medium\': 32, \'high\': 256, \'xhigh\': 512} -%}\n{%- if not (reasoning_effor...
+  tokenizer.ggml.mask_token_id: 201818
+  dflash.block_size: 16
+  dflash.target_layers: [2, 14, 26, 38, 50]
+  dflash.conv_kernel_size: 2
+  dflash.conv_group_size: 16
+  dflash.selector_rank: 256
+  dflash.selector_top_k: 16
+  tensors=81
+  TYPE 0: tensors=32 elems=347392 payload_bytes=1389568 bpw_payload=32.0000
+  TYPE 10: tensors=6 elems=797442048 payload_bytes=261660672 bpw_payload=2.6250
+  TYPE 11: tensors=3 elems=398721024 payload_bytes=171325440 bpw_payload=3.4375
+  TYPE 2: tensors=39 elems=1573945344 payload_bytes=885344256 bpw_payload=4.5000
+  TYPE 30: tensors=1 elems=1703936 payload_bytes=3407872 bpw_payload=16.0000
+  TOTAL elems=2772159744 payload=1323127808 eff_bpw_filepayload=3.8183 file_bpw=3.8584
+  first names: ['selector_hidden.weight', 'selector_predecessor.weight', 'selector_successor.weight', 'enc.output_norm.weight', 'blk.0.attn_conv_base', 'blk.0.attn_conv_proj.weight', 'blk.0.attn_norm.weight', 'blk.0.ffn_conv_base', 'blk.0.ffn_conv_proj.weight', 'blk.0.ffn_norm.weight']
+  sample shapes:
+    selector_hidden.weight shape=[np.uint64(6656), np.uint64(256)] type=30 bytes=3407872 offset=13893056
+    selector_predecessor.weight shape=[np.uint64(256), np.uint64(202048)] type=2 bytes=29094912 offset=17300928
+    selector_successor.weight shape=[np.uint64(256), np.uint64(202048)] type=2 bytes=29094912 offset=46395840
+    enc.output_norm.weight shape=[np.uint64(6656)] type=0 bytes=26624 offset=75490752
+    blk.0.attn_conv_base shape=[np.uint64(6656), np.uint64(2), np.uint64(2)] type=0 bytes=106496 offset=75517376
+    blk.0.attn_conv_proj.weight shape=[np.uint64(6656), np.uint64(1664)] type=2 bytes=6230016 offset=75623872
+    blk.0.attn_norm.weight shape=[np.uint64(6656)] type=0 bytes=26624 offset=81853888
+    blk.0.ffn_conv_base shape=[np.uint64(6656), np.uint64(2), np.uint64(2)] type=0 bytes=106496 offset=81880512
+    blk.0.ffn_conv_proj.weight shape=[np.uint64(6656), np.uint64(1664)] type=2 bytes=6230016 offset=81987008
+    blk.0.ffn_norm.weight shape=[np.uint64(6656)] type=0 bytes=26624 offset=88217024
+    blk.0.attn_k_norm.weight shape=[np.uint64(128)] type=0 bytes=512 offset=88243648
+    blk.0.attn_q_norm.weight shape=[np.uint64(128)] type=0 bytes=512 offset=88244160
+    blk.1.attn_conv_base shape=[np.uint64(6656), np.uint64(2), np.uint64(2)] type=0 bytes=106496 offset=88244672
+    blk.1.attn_conv_proj.weight shape=[np.uint64(6656), np.uint64(1664)] type=2 bytes=6230016 offset=88351168
+    blk.1.attn_norm.weight shape=[np.uint64(6656)] type=0 bytes=26624 offset=94581184
+  last names: ['blk.3.attn_output.weight', 'blk.3.attn_q.weight', 'blk.3.attn_v.weight', 'blk.4.ffn_down.weight', 'blk.4.ffn_gate.weight', 'blk.4.ffn_up.weight', 'blk.4.attn_k.weight', 'blk.4.attn_output.weight', 'blk.4.attn_q.weight', 'blk.4.attn_v.weight']
+  contains fc.weight: ['fc.weight'] count=1
+  contains token_embd.weight: [] count=0
+  contains output.weight: ['blk.0.attn_output.weight', 'blk.1.attn_output.weight', 'blk.2.attn_output.weight', 'blk.3.attn_output.weight', 'blk.4.attn_output.weight'] count=5
+  assistant/fc-like: ['fc.weight']
+== /home/zyxciss/.cache/glimmer/mmproj-Muse-Glimmer-1.5-30B-packed.gguf size=1660681664
+  GGUF.version: 3
+  GGUF.tensor_count: 810
+  GGUF.kv_count: 30
+  general.architecture: 'clip'
+  general.type: 'mmproj'
+  general.sampling.top_k: 64
+  general.sampling.top_p: 0.949999988079071
+  general.sampling.temp: 1.0
+  general.name: 'Muse Glimmer 1.5 30B INT4'
+  general.finetune: '30b-INT4'
+  general.basename: 'Muse-Glimmer-1.5'
+  general.size_label: '1.9B'
+  general.license: 'apache-2.0'
+  general.base_model.count: 1
+  general.base_model.0.name: 'Muse Glimmer 1.5 30B'
+  general.base_model.0.organization: 'Meta Models'
+  general.base_model.0.repo_url: 'https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B'
+  general.tags: ['int4', 'quantization-aware-training', 'image-text-to-text']
+  general.file_type: 1
+  clip.has_vision_encoder: True
+  clip.vision.projection_dim: 6656
+  clip.vision.image_size: 896
+  clip.vision.patch_size: 14
+  clip.vision.embedding_length: 1536
+  clip.vision.feed_forward_length: 8960
+  clip.vision.block_count: 50
+  clip.vision.attention.head_count: 16
+  clip.vision.image_mean: [0.5, 0.5, 0.5]
+  clip.vision.image_std: [0.5, 0.5, 0.5]
+  clip.vision.projector_type: 'muse-glimmer-1.5'
+  clip.vision.attention.layer_norm_epsilon: 9.999999747378752e-06
+  clip.vision.spatial_merge_size: 2
+  general.quantization_version: 2
+  tensors=810
+  TYPE 0: tensors=505 elems=2718208 payload_bytes=10872832 bpw_payload=32.0000
+  TYPE 1: tensors=5 elems=71012352 payload_bytes=142024704 bpw_payload=16.0000
+  TYPE 3: tensors=200 elems=1042022400 payload_bytes=651264000 bpw_payload=5.0000
+  TYPE 8: tensors=100 elems=806092800 payload_bytes=856473600 bpw_payload=8.5000
+  TOTAL elems=1921845760 payload=1660635136 eff_bpw_filepayload=6.9127 file_bpw=6.9129
+  first names: ['mm.0.weight', 'mm.1.weight', 'mm.2.weight', 'v.blk.0.attn_k.bias', 'v.blk.0.attn_out.bias', 'v.blk.0.attn_q.bias', 'v.blk.0.attn_v.bias', 'v.blk.0.attn_v.weight', 'v.blk.0.ffn_up.bias', 'v.blk.0.ffn_down.bias']
+  sample shapes:
+    mm.0.weight shape=[np.uint64(6144), np.uint64(4096)] type=1 bytes=50331648 offset=46528
+    mm.1.weight shape=[np.uint64(4096), np.uint64(4096)] type=1 bytes=33554432 offset=50378176
+    mm.2.weight shape=[np.uint64(4096), np.uint64(6656)] type=1 bytes=54525952 offset=83932608
+    v.blk.0.attn_k.bias shape=[np.uint64(1536)] type=0 bytes=6144 offset=138458560
+    v.blk.0.attn_out.bias shape=[np.uint64(1536)] type=0 bytes=6144 offset=138464704
+    v.blk.0.attn_q.bias shape=[np.uint64(1536)] type=0 bytes=6144 offset=138470848
+    v.blk.0.attn_v.bias shape=[np.uint64(1536)] type=0 bytes=6144 offset=138476992
+    v.blk.0.attn_v.weight shape=[np.uint64(1536), np.uint64(1536)] type=8 bytes=2506752 offset=138483136
+    v.blk.0.ffn_up.bias shape=[np.uint64(8960)] type=0 bytes=35840 offset=140989888
+    v.blk.0.ffn_down.bias shape=[np.uint64(1536)] type=0 bytes=6144 offset=141025728
+    v.blk.0.ffn_down.weight shape=[np.uint64(8960), np.uint64(1536)] type=8 bytes=14622720 offset=141031872
+    v.blk.0.ln1.bias shape=[np.uint64(1536)] type=0 bytes=6144 offset=155654592
+    v.blk.0.ln1.weight shape=[np.uint64(1536)] type=0 bytes=6144 offset=155660736
+    v.blk.0.ln2.bias shape=[np.uint64(1536)] type=0 bytes=6144 offset=155666880
+    v.blk.0.ln2.weight shape=[np.uint64(1536)] type=0 bytes=6144 offset=155673024
+  last names: ['v.blk.7.attn_q.weight', 'v.blk.7.ffn_up.weight', 'v.blk.8.attn_k.weight', 'v.blk.8.attn_out.weight', 'v.blk.8.attn_q.weight', 'v.blk.8.ffn_up.weight', 'v.blk.9.attn_k.weight', 'v.blk.9.attn_out.weight', 'v.blk.9.attn_q.weight', 'v.blk.9.ffn_up.weight']
+  contains fc.weight: [] count=0
+  contains token_embd.weight: [] count=0
+  contains output.weight: [] count=0
+  assistant/fc-like: []

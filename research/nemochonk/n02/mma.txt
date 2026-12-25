@@ -1,0 +1,75 @@
+ggml_cuda_init: found 1 CUDA devices (Total VRAM: 11909 MiB):
+  Device 0: NVIDIA GeForce RTX 3060, compute capability 8.6, VMM: yes, VRAM: 11909 MiB
+tensor=blk.3.ffn_up_exps.weight
+L2=2359296 max_persist=1622016 max_window=134213632
+8 8 8 8 8 8 8 8 8 8 panels=16712960 descriptor=240 bytes
+B=1 native_host_us=85.968 useful_TOPS=0.7318 nmse_fp64=2.905e-05
+dp4a           gpu_us=  52.160 prep_us= 3.072 host_us=  56.177 reg=40 smem=0 local=0 warps=48 useful_TOPS=1.2062 nmse_native=9.945e-16 nmse_fp64=2.905e-05
+s8             gpu_us= 111.328 prep_us= 3.072 host_us= 115.338 reg=40 smem=0 local=0 warps=48 useful_TOPS=0.5651 nmse_native=2.874e-15 nmse_fp64=2.905e-05
+s4             gpu_us= 108.576 prep_us= 3.072 host_us= 112.665 reg=40 smem=0 local=0 warps=48 useful_TOPS=0.5795 nmse_native=2.874e-15 nmse_fp64=2.905e-05 identical_s8=1
+no_correction  gpu_us=  86.016 prep_us= 3.072 host_us=  90.613 reg=42 smem=0 local=0 warps=40
+no_scale       gpu_us=  75.744 prep_us= 3.072 host_us=  79.799 reg=38 smem=0 local=0 warps=48
+bf             gpu_us=  87.616 prep_us= 0.000 host_us=  90.044 reg=44 smem=0 local=0 warps=40 useful_TOPS=0.7181 nmse_native=3.317e-05 nmse_fp64=1.822e-06
+B=32 native_host_us=141.938 useful_TOPS=14.1841 nmse_fp64=2.853e-05
+dp4a           gpu_us=1378.144 prep_us= 3.808 host_us=1381.816 reg=40 smem=0 local=0 warps=48 useful_TOPS=1.4609 nmse_native=1.556e-14 nmse_fp64=2.853e-05
+s8             gpu_us= 204.896 prep_us= 3.296 host_us= 202.220 reg=40 smem=0 local=0 warps=48 useful_TOPS=9.8258 nmse_native=9.402e-15 nmse_fp64=2.853e-05
+s4             gpu_us= 231.424 prep_us= 3.776 host_us= 234.449 reg=40 smem=0 local=0 warps=48 useful_TOPS=8.6995 nmse_native=9.402e-15 nmse_fp64=2.853e-05 identical_s8=1
+no_correction  gpu_us= 172.992 prep_us= 3.712 host_us= 176.855 reg=42 smem=0 local=0 warps=40
+no_scale       gpu_us= 151.136 prep_us= 3.968 host_us= 155.147 reg=38 smem=0 local=0 warps=48
+bf             gpu_us= 256.000 prep_us= 0.000 host_us= 257.918 reg=44 smem=0 local=0 warps=40 useful_TOPS=7.8643 nmse_native=3.165e-05 nmse_fp64=2.608e-06
+B=128 native_host_us=259.473 useful_TOPS=31.0362 nmse_fp64=2.871e-05
+s8             gpu_us= 696.320 prep_us= 4.096 host_us= 703.175 reg=40 smem=0 local=0 warps=48 useful_TOPS=11.5652 nmse_native=9.417e-15 nmse_fp64=2.871e-05
+s4             gpu_us= 837.632 prep_us= 5.088 host_us= 814.118 reg=40 smem=0 local=0 warps=48 useful_TOPS=9.6141 nmse_native=9.417e-15 nmse_fp64=2.871e-05 identical_s8=1
+no_correction  gpu_us= 615.328 prep_us= 4.864 host_us= 617.658 reg=42 smem=0 local=0 warps=40
+no_scale       gpu_us= 522.240 prep_us= 4.800 host_us= 527.649 reg=38 smem=0 local=0 warps=48
+bf             gpu_us= 942.080 prep_us= 0.000 host_us= 951.551 reg=44 smem=0 local=0 warps=40 useful_TOPS=8.5482 nmse_native=3.178e-05 nmse_fp64=2.541e-06
+ggml_cuda_init: found 1 CUDA devices (Total VRAM: 11909 MiB):
+  Device 0: NVIDIA GeForce RTX 3060, compute capability 8.6, VMM: yes, VRAM: 11909 MiB
+tensor=blk.19.ffn_up_exps.weight
+L2=2359296 max_persist=1622016 max_window=134213632
+8 8 2 8 4 8 2 2 2 2 panels=16295168 descriptor=240 bytes
+B=1 native_host_us=75.969 useful_TOPS=0.8282 nmse_fp64=3.212e-05
+dp4a           gpu_us=  49.376 prep_us= 2.944 host_us=  53.454 reg=40 smem=0 local=0 warps=48 useful_TOPS=1.2742 nmse_native=6.654e-16 nmse_fp64=3.212e-05
+s8             gpu_us= 104.448 prep_us= 2.880 host_us= 108.509 reg=40 smem=0 local=0 warps=48 useful_TOPS=0.6024 nmse_native=2.546e-15 nmse_fp64=3.212e-05
+s4             gpu_us= 101.056 prep_us= 2.880 host_us= 104.615 reg=40 smem=0 local=0 warps=48 useful_TOPS=0.6226 nmse_native=2.546e-15 nmse_fp64=3.212e-05 identical_s8=1
+no_correction  gpu_us=  79.872 prep_us= 2.912 host_us=  83.805 reg=42 smem=0 local=0 warps=40
+no_scale       gpu_us=  74.016 prep_us= 2.816 host_us=  78.373 reg=38 smem=0 local=0 warps=48
+bf             gpu_us=  82.688 prep_us= 0.000 host_us=  84.488 reg=44 smem=0 local=0 warps=40 useful_TOPS=0.7609 nmse_native=3.288e-05 nmse_fp64=2.639e-06
+B=32 native_host_us=125.771 useful_TOPS=16.0074 nmse_fp64=2.93e-05
+dp4a           gpu_us=1205.824 prep_us= 3.072 host_us=1232.824 reg=40 smem=0 local=0 warps=48 useful_TOPS=1.6696 nmse_native=1.558e-14 nmse_fp64=2.93e-05
+s8             gpu_us= 188.256 prep_us= 3.072 host_us= 187.115 reg=40 smem=0 local=0 warps=48 useful_TOPS=10.6943 nmse_native=9.397e-15 nmse_fp64=2.93e-05
+s4             gpu_us= 209.792 prep_us= 3.680 host_us= 213.304 reg=40 smem=0 local=0 warps=48 useful_TOPS=9.5965 nmse_native=9.397e-15 nmse_fp64=2.93e-05 identical_s8=1
+no_correction  gpu_us= 159.360 prep_us= 3.072 host_us= 162.234 reg=42 smem=0 local=0 warps=40
+no_scale       gpu_us= 138.240 prep_us= 3.072 host_us= 142.478 reg=38 smem=0 local=0 warps=48
+bf             gpu_us= 233.472 prep_us= 0.000 host_us= 235.886 reg=44 smem=0 local=0 warps=40 useful_TOPS=8.6232 nmse_native=3.172e-05 nmse_fp64=2.569e-06
+B=128 native_host_us=257.978 useful_TOPS=31.2161 nmse_fp64=2.887e-05
+s8             gpu_us= 679.936 prep_us= 4.096 host_us= 685.927 reg=40 smem=0 local=0 warps=48 useful_TOPS=11.8439 nmse_native=9.417e-15 nmse_fp64=2.887e-05
+s4             gpu_us= 807.936 prep_us= 5.120 host_us= 812.279 reg=40 smem=0 local=0 warps=48 useful_TOPS=9.9675 nmse_native=9.417e-15 nmse_fp64=2.887e-05 identical_s8=1
+no_correction  gpu_us= 601.088 prep_us= 4.832 host_us= 602.466 reg=42 smem=0 local=0 warps=40
+no_scale       gpu_us= 538.624 prep_us= 4.800 host_us= 553.647 reg=38 smem=0 local=0 warps=48
+bf             gpu_us= 936.960 prep_us= 0.000 host_us= 935.927 reg=44 smem=0 local=0 warps=40 useful_TOPS=8.5949 nmse_native=3.174e-05 nmse_fp64=2.513e-06
+ggml_cuda_init: found 1 CUDA devices (Total VRAM: 11909 MiB):
+  Device 0: NVIDIA GeForce RTX 3060, compute capability 8.6, VMM: yes, VRAM: 11909 MiB
+tensor=blk.37.ffn_up_exps.weight
+L2=2359296 max_persist=1622016 max_window=134213632
+8 2 4 8 2 8 2 4 2 2 panels=16246016 descriptor=240 bytes
+B=1 native_host_us=76.133 useful_TOPS=0.8264 nmse_fp64=2.637e-05
+dp4a           gpu_us=  49.152 prep_us= 3.040 host_us=  53.315 reg=40 smem=0 local=0 warps=48 useful_TOPS=1.2800 nmse_native=7.282e-16 nmse_fp64=2.637e-05
+s8             gpu_us= 100.352 prep_us= 2.912 host_us= 104.589 reg=40 smem=0 local=0 warps=48 useful_TOPS=0.6269 nmse_native=2.638e-15 nmse_fp64=2.637e-05
+s4             gpu_us=  95.232 prep_us= 3.008 host_us=  99.744 reg=40 smem=0 local=0 warps=48 useful_TOPS=0.6606 nmse_native=2.638e-15 nmse_fp64=2.637e-05 identical_s8=1
+no_correction  gpu_us=  78.496 prep_us= 2.880 host_us=  82.346 reg=42 smem=0 local=0 warps=40
+no_scale       gpu_us=  73.824 prep_us= 2.848 host_us=  78.468 reg=38 smem=0 local=0 warps=48
+bf             gpu_us=  81.664 prep_us= 0.000 host_us=  83.393 reg=44 smem=0 local=0 warps=40 useful_TOPS=0.7704 nmse_native=3.256e-05 nmse_fp64=2.386e-06
+B=32 native_host_us=125.476 useful_TOPS=16.0450 nmse_fp64=3.004e-05
+dp4a           gpu_us=1205.920 prep_us= 3.072 host_us=1211.951 reg=40 smem=0 local=0 warps=48 useful_TOPS=1.6695 nmse_native=1.561e-14 nmse_fp64=3.004e-05
+s8             gpu_us= 187.392 prep_us= 3.072 host_us= 184.853 reg=40 smem=0 local=0 warps=48 useful_TOPS=10.7436 nmse_native=9.447e-15 nmse_fp64=3.004e-05
+s4             gpu_us= 208.512 prep_us= 3.168 host_us= 212.194 reg=40 smem=0 local=0 warps=48 useful_TOPS=9.6554 nmse_native=9.447e-15 nmse_fp64=3.004e-05 identical_s8=1
+no_correction  gpu_us= 158.016 prep_us= 3.072 host_us= 160.997 reg=42 smem=0 local=0 warps=40
+no_scale       gpu_us= 138.240 prep_us= 3.200 host_us= 142.882 reg=38 smem=0 local=0 warps=48
+bf             gpu_us= 233.472 prep_us= 0.000 host_us= 237.280 reg=44 smem=0 local=0 warps=40 useful_TOPS=8.6232 nmse_native=3.189e-05 nmse_fp64=2.615e-06
+B=128 native_host_us=257.454 useful_TOPS=31.2796 nmse_fp64=2.982e-05
+s8             gpu_us= 678.752 prep_us= 4.160 host_us= 684.936 reg=40 smem=0 local=0 warps=48 useful_TOPS=11.8645 nmse_native=9.432e-15 nmse_fp64=2.982e-05
+s4             gpu_us= 806.656 prep_us= 5.120 host_us= 801.741 reg=40 smem=0 local=0 warps=48 useful_TOPS=9.9833 nmse_native=9.432e-15 nmse_fp64=2.982e-05 identical_s8=1
+no_correction  gpu_us= 601.088 prep_us= 4.864 host_us= 602.212 reg=42 smem=0 local=0 warps=40
+no_scale       gpu_us= 549.632 prep_us= 4.736 host_us= 555.779 reg=38 smem=0 local=0 warps=48
+bf             gpu_us= 941.056 prep_us= 0.000 host_us= 940.619 reg=44 smem=0 local=0 warps=40 useful_TOPS=8.5575 nmse_native=3.181e-05 nmse_fp64=2.569e-06

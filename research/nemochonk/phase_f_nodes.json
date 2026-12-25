@@ -1,0 +1,34 @@
+{
+  "decode_steps": 4,
+  "shortcut_to_slots_window_us": {
+    "count": 112,
+    "med_us": 51800.12,
+    "p95_us": 134019.67,
+    "mean_us": 71414.08,
+    "x28_med_ms_tok": 1450.403
+  },
+  "current_topk_to_slots_gap_us": {
+    "count": 112,
+    "med_us": 51507.86,
+    "p95_us": 132408.93,
+    "mean_us": 70699.86,
+    "x28_med_ms_tok": 1442.22
+  },
+  "mixer_before_router_us": {},
+  "router_eval_us": {},
+  "moe_slots_to_out_incl_fill_us": {
+    "count": 112,
+    "med_us": 230.13,
+    "p95_us": 254.59,
+    "mean_us": 352.38,
+    "x28_med_ms_tok": 6.444
+  },
+  "full_layer_us": {
+    "count": 160,
+    "med_us": 33040.77,
+    "p95_us": 132598.92,
+    "mean_us": 51321.89,
+    "x28_med_ms_tok": 925.142
+  },
+  "interpretation": "In NemoChonk (src/models/nemochonk.cpp), shortcut = read(hc_moe_read, ffn_pre_exp_norm, il) is available at the start of each MoE layer (at attn_norm-il), BEFORE build_gdp/build_mqa runs. Hoisting ffn_gate_inp + top-10 to right after shortcut reveals exact expert IDs ~mixer_before_router_us earlier per layer, creating a deterministic overlap window of shortcut_to_slots_window_us (before expert consumption) without any speculative oracle!"
+}

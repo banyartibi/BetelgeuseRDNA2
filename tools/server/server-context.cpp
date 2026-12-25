@@ -1745,6 +1745,16 @@ public:
     int32_t direct_n_embd = 0;
 
     mtmd_context * mctx = nullptr;
+    bool mmproj_dynamic = false;
+    bool mmproj_dyn_unavailable = false;
+    int mmproj_resolved_mode = 0;
+    mtmd_context * mmproj_gpu_ctx = nullptr;
+    mtmd::batch_ptr mmproj_gpu_batch;
+    std::string mmproj_gpu_path;
+    mtmd_context_params mmproj_gpu_params = {};
+    size_t mmproj_gpu_needed_mib = 0;
+    std::string mmproj_cache_prefix;
+    std::unordered_map<std::string, std::vector<float>> mmproj_embd_cache;
     mtmd_helper_cap mtmd_cap = {};
     // note: video_params.ffmpeg_bin_dir points into params_base, which outlives this struct
     mtmd_helper_init_opt init_opt = mtmd_helper_init_opt_default();
@@ -2015,7 +2025,7 @@ public:
             const double cache_hit = pp_all > 0 ? double(t.prompt_tokens_cached_total) / pp_all : 0.0;
             const uint64_t mt12_total = t.mt12_stored_bytes + t.mt12_pinned_bytes;
             const json mt12_ratio = mt12_total > 0 ? json(double(t.mt12_raw_bytes) / mt12_total) : json(nullptr);
-            const json mt12_bpw = t.mt12_raw_bytes > 0 ? json(4.125 * double(mt12_total) / t.mt12_raw_bytes) : json(nullptr);
+            const json mt12_bpw = t.mt12_raw_bytes > 0 ? json((t.iq3_target ? 3.0625 : 4.125) * double(mt12_total) / t.mt12_raw_bytes) : json(nullptr);
             const int64_t remaining = std::max<int64_t>(0, int64_t(t.capacity) - int64_t(t.pos));
             const bool is_prefill = t.phase == "prefill";
             const bool is_decode = t.phase == "decode";
@@ -2094,6 +2104,33 @@ public:
                 {"last_verify_ms", t.last_verify_ms},
                 {"last_round_ms", t.last_round_ms},
                 {"last_free_mib", t.last_free_mib},
+                {"iq3_target", t.iq3_target},
+                {"mmproj_mode", t.mmproj_mode},
+                {"mmproj_phase", t.mmproj_phase_name},
+                {"mmproj_phase_id", t.mmproj_phase},
+                {"mmproj_backend", t.mmproj_backend == 2 ? "gpu" : (t.mmproj_backend == 1 ? "cpu" : "none")},
+                {"mmproj_image_index", t.mmproj_image_index},
+                {"mmproj_image_total", t.mmproj_image_total},
+                {"mmproj_tokens", t.mmproj_tokens},
+                {"mmproj_elapsed_ms", t.mmproj_elapsed_ms},
+                {"mmproj_preprocess_ms_total", t.mmproj_preprocess_ms_total},
+                {"mmproj_evict_ms_total", t.mmproj_evict_ms_total},
+                {"mmproj_load_ms_total", t.mmproj_load_ms_total},
+                {"mmproj_encode_ms_total", t.mmproj_encode_ms_total},
+                {"mmproj_unload_ms_total", t.mmproj_unload_ms_total},
+                {"mmproj_restore_ms_total", t.mmproj_restore_ms_total},
+                {"mmproj_last_preprocess_ms", t.mmproj_last_preprocess_ms},
+                {"mmproj_last_evict_ms", t.mmproj_last_evict_ms},
+                {"mmproj_last_load_ms", t.mmproj_last_load_ms},
+                {"mmproj_last_encode_ms", t.mmproj_last_encode_ms},
+                {"mmproj_last_unload_ms", t.mmproj_last_unload_ms},
+                {"mmproj_last_restore_ms", t.mmproj_last_restore_ms},
+                {"mmproj_images_total", t.mmproj_images_total},
+                {"mmproj_gpu_encodes", t.mmproj_gpu_encodes},
+                {"mmproj_cpu_encodes", t.mmproj_cpu_encodes},
+                {"mmproj_cache_hits", t.mmproj_cache_hits},
+                {"mmproj_evicted_bytes", t.mmproj_evicted_bytes},
+                {"mmproj_vram_free_mib", t.mmproj_vram_free_mib},
             };
         }
 #endif
@@ -2123,6 +2160,13 @@ private:
     void destroy() {
 #ifdef BEL_GLIMMER
         glimmer_ready.store(false, std::memory_order_release);
+        if (glimmer) {
+            // the projector context refers to the engine's model
+            for (auto & slot : slots) slot.mbatch.reset();
+            release_dynamic_gpu_projector();
+            mtmd_free(mctx);
+            mctx = nullptr;
+        }
         glimmer.reset();
 #endif
 #ifdef LLAMA_BUILD_INKLING2_ENGINE
@@ -2205,6 +2249,7 @@ private:
         slot.id = 0;
         slot.n_ctx = n_ctx;
         slot.vocab = vocab;
+        slot.mctx = mctx;
         slot.callback_on_release = [this](int id_slot) { queue_tasks.pop_deferred_task(id_slot); };
         slot.callback_on_reset = [this](const server_slot & released) {
             if (released.stats.n_gen > 0) {
@@ -2227,11 +2272,60 @@ private:
     }
 
 #ifdef BEL_GLIMMER
+public:
+    bool ensure_dynamic_gpu_projector(size_t needed_mib = 0) {
+        if (!mmproj_dynamic || mmproj_gpu_ctx || mmproj_dyn_unavailable) return mmproj_gpu_ctx != nullptr;
+        bool ok = false;
+        try {
+            ok = glimmer->prepare_projector_gpu(needed_mib ? needed_mib : mmproj_gpu_needed_mib);
+        } catch (const std::exception & e) {
+            fprintf(stderr, "glimmer mmproj: dynamic eviction failed (%s), CPU projector will be used\n", e.what());
+            ok = false;
+        }
+        if (ok) {
+            glimmer->mmproj_phase_begin(GLIMMER_MMPROJ_LOADING, 2, 0, 0, 0);
+            fprintf(stderr, "glimmer mmproj: loading GPU projector...\n");
+            mmproj_gpu_ctx = mtmd_init_from_file(mmproj_gpu_path.c_str(), model_tgt, mmproj_gpu_params);
+            glimmer->mmproj_phase_end();
+            fprintf(stderr, "glimmer mmproj: GPU projector load %s\n", mmproj_gpu_ctx ? "ok" : "failed");
+            if (mmproj_gpu_ctx && !mtmd_support_vision(mmproj_gpu_ctx)) {
+                mtmd_free(mmproj_gpu_ctx);
+                mmproj_gpu_ctx = nullptr;
+                ok = false;
+            }
+        }
+        if (!ok) {
+            if (mmproj_gpu_ctx) { mtmd_free(mmproj_gpu_ctx); mmproj_gpu_ctx = nullptr; }
+            mmproj_dyn_unavailable = true;
+            glimmer->restore_projector_gpu();
+            fprintf(stderr, "glimmer mmproj: dynamic GPU projector unavailable, CPU projector will be used\n");
+        }
+        return mmproj_gpu_ctx != nullptr;
+    }
+
+    void release_dynamic_gpu_projector() {
+        mmproj_dyn_unavailable = false;
+        if (!mmproj_gpu_ctx) return;
+        if (glimmer) glimmer->mmproj_phase_begin(GLIMMER_MMPROJ_UNLOADING, 2, 0, 0, 0);
+        mtmd_free(mmproj_gpu_ctx);
+        mmproj_gpu_ctx = nullptr;
+        mmproj_gpu_batch.reset();
+        if (glimmer) {
+            glimmer->mmproj_phase_end();
+            glimmer->restore_projector_gpu();
+        }
+    }
+
     bool init_glimmer(common_params & params) {
-        if (!params.mmproj.path.empty() || params.embedding || params.sleep_idle_seconds > 0 ||
+        if (params.embedding || params.sleep_idle_seconds > 0 ||
             !params.lora_adapters.empty() || params.speculative.has_dft() ||
             std::any_of(params.speculative.types.begin(), params.speculative.types.end(), [](auto t) { return t != COMMON_SPECULATIVE_TYPE_NONE; })) {
-            SRV_ERR("%s", "Glimmer uses its own draft and supports single-sequence text generation only\n");
+            SRV_ERR("%s", "Glimmer uses its own draft and supports single-sequence generation only\n");
+            return false;
+        }
+        const bool has_mmproj = !params.mmproj.path.empty();
+        if (has_mmproj && params.glimmer_mode == "solo") {
+            SRV_ERR("%s", "Glimmer: --mmproj does not work with --glimmer-mode solo\n");
             return false;
         }
         try {
@@ -2247,12 +2341,60 @@ private:
             cfg.basin_bits = params.glimmer_basin;
             cfg.ngram = params.glimmer_ngram > 0;
             cfg.trace = params.glimmer_trace > 0;
+            {
+                const std::string & mmode = params.glimmer_mmproj_mode;
+                int resolved_mmproj = params.mmproj_use_gpu ? 1 : 0;
+                if (mmode == "gpu") resolved_mmproj = 1;
+                else if (mmode == "cpu") resolved_mmproj = 0;
+                else if (mmode == "dynamic" || mmode == "auto") resolved_mmproj = 2;
+                cfg.mmproj_mode = resolved_mmproj;
+                mmproj_resolved_mode = resolved_mmproj;
+                mmproj_dynamic = (resolved_mmproj == 2);
+                if (has_mmproj) {
+                    const double f_mib = std::filesystem::file_size(params.mmproj.path) / 1048576.0;
+                    if (resolved_mmproj == 1) {
+                        cfg.vram_reserve_mib = f_mib + 1024;
+                    } else if (resolved_mmproj == 0) {
+                        cfg.projector_mib = f_mib + 1024;
+                    } else {
+                        cfg.projector_mib = f_mib;
+                        mmproj_gpu_needed_mib = size_t(f_mib + 640);
+                        mmproj_gpu_path = params.mmproj.path;
+                        mmproj_cache_prefix = params.mmproj.path + "|" + std::to_string(std::filesystem::file_size(params.mmproj.path)) +
+                                              "|" + std::to_string(params.image_min_tokens) + "|" + std::to_string(params.image_max_tokens) +
+                                              "|" + std::to_string(params.mtmd_batch_max_tokens);
+                    }
+                }
+            }
             glimmer = std::make_unique<glimmer_engine>(params.model.path, n_ctx, cfg);
             glimmer_boot_time = std::chrono::steady_clock::now();
             glimmer_ready.store(true, std::memory_order_release);
             model_tgt = glimmer->model();
             ctx_tgt = glimmer->context();
             vocab = llama_model_get_vocab(model_tgt);
+            if (has_mmproj) {
+                mtmd_context_params mparams = mtmd_context_params_default();
+                mparams.use_gpu          = (cfg.mmproj_mode == 1);
+                mparams.device           = params.mmproj_device;
+                mparams.print_timings    = false;
+                mparams.n_threads        = params.cpuparams.n_threads;
+                mparams.flash_attn_type  = params.flash_attn_type;
+                mparams.warmup           = params.warmup && cfg.mmproj_mode != 2;
+                mparams.image_min_tokens = params.image_min_tokens;
+                mparams.image_max_tokens = params.image_max_tokens;
+                mparams.batch_max_tokens = params.mtmd_batch_max_tokens;
+                mparams.media_marker     = get_media_marker();
+                if (cfg.mmproj_mode == 2) {
+                    mmproj_gpu_params         = mparams;
+                    mmproj_gpu_params.use_gpu = true;
+                    mmproj_gpu_params.warmup  = false;
+                }
+                mtmd_helper_log_set(common_log_default_callback, nullptr);
+                mctx = mtmd_init_from_file(params.mmproj.path.c_str(), model_tgt, mparams);
+                if (!mctx || !mtmd_support_vision(mctx)) throw std::runtime_error("cannot load the image projector " + params.mmproj.path);
+                SRV_INF("Glimmer: images enabled, projector on the %s\n",
+                        cfg.mmproj_mode == 2 ? "CPU (dynamic GPU on demand)" : (cfg.mmproj_mode == 1 ? "GPU" : "CPU"));
+            }
             direct_ctx_train = llama_model_n_ctx_train(model_tgt);
             direct_n_embd = llama_model_n_embd(model_tgt);
             add_bos_token = llama_vocab_get_add_bos(vocab);
@@ -2260,7 +2402,7 @@ private:
             const bool thinking = params_base.use_jinja && params_base.enable_reasoning != 0 && common_chat_templates_support_enable_thinking(templates.get());
             chat_params = {
                 params_base.use_jinja, params_base.prefill_assistant, params_base.reasoning_format,
-                params_base.default_template_kwargs, std::move(templates), false, false, false, thinking,
+                params_base.default_template_kwargs, std::move(templates), /* image */ mctx != nullptr, false, false, thinking,
                 params_base.sampling.reasoning_budget_tokens, params_base.sampling.reasoning_budget_message,
                 params_base.media_path, params_base.media_allow_private_urls, params_base.force_pure_content_parser, {}
             };
@@ -2270,6 +2412,7 @@ private:
             slot_sched.slot_prompt_similarity = 0.0f;
             direct_backend = true;
             mtmd_cap.chat = true;
+            mtmd_cap.vision = mctx != nullptr;
             start_direct(params);
             return true;
         } catch (const std::exception & e) {
@@ -3331,7 +3474,7 @@ private:
     bool launch_slot_with_task(server_slot & slot, server_task && task) {
         if (direct_backend) {
             if ((task.type != SERVER_TASK_TYPE_COMPLETION && task.type != SERVER_TASK_TYPE_INFILL) ||
-                task.is_parent() || task.is_child() || task.tokens.has_mtmd) {
+                task.is_parent() || task.is_child() || (task.tokens.has_mtmd && !has_glimmer())) {
                 send_error(task, "direct checkpoint mode supports one text completion per request", ERROR_TYPE_NOT_SUPPORTED);
                 return false;
             }
@@ -3368,7 +3511,8 @@ private:
                     ERROR_TYPE_NOT_SUPPORTED);
                 return false;
             }
-            for (const auto token : task.tokens.get_tokens()) {
+            for (const auto token : task.tokens.get_tokens_with_media()) {
+                if (token == LLAMA_TOKEN_NULL && task.tokens.has_mtmd) continue;
                 if (token < 0 || token >= llama_vocab_n_tokens(vocab)) {
                     send_error(task, "Prompt contains invalid tokens", ERROR_TYPE_INVALID_REQUEST);
                     return false;
@@ -3388,7 +3532,7 @@ private:
                     try {
                         slot.smpl.reset(common_sampler_init(model_tgt, task.params.sampling));
                         if (!slot.smpl) throw std::runtime_error("failed to initialize sampler");
-                        for (const auto token : task.tokens.get_tokens()) common_sampler_accept(slot.smpl.get(), token, false);
+                        for (const auto token : task.tokens.get_text_tokens()) common_sampler_accept(slot.smpl.get(), token, false);
                     } catch (const std::exception & e) {
                         send_error(task, e.what(), ERROR_TYPE_INVALID_REQUEST);
                         return false;
@@ -3397,7 +3541,7 @@ private:
             }
 #endif
             slot.prompt_clear();
-            slot.prompt.tokens.insert(task.tokens.get_text_tokens());
+            slot.prompt.tokens.insert(task.tokens.get_tokens_with_media()); // media rows count towards the context limit
             slot.n_predict_max = task.params.n_predict != -1 ? task.params.n_predict : params_base.n_predict;
             slot.task = std::make_unique<const server_task>(std::move(task));
             slot.state = SLOT_STATE_STARTED;
@@ -4222,7 +4366,9 @@ private:
         try {
             auto & prompt = task.cli_prompt;
             if (mctx != nullptr) {
+                if (mmproj_dynamic && glimmer) glimmer->mmproj_phase_begin(GLIMMER_MMPROJ_PREPROCESSING, 0, 0, 0, 0);
                 task.tokens = process_mtmd_prompt(mctx, prompt, task.cli_files, init_opt);
+                if (mmproj_dynamic && glimmer) glimmer->mmproj_phase_end();
             } else {
                 task.tokens = std::move(tokenize_input_prompts(vocab, mctx, prompt, true, true, init_opt)[0]);
             }
@@ -4589,7 +4735,8 @@ private:
         if (direct_backend && task.type != SERVER_TASK_TYPE_COMPLETION && task.type != SERVER_TASK_TYPE_INFILL &&
             task.type != SERVER_TASK_TYPE_CANCEL && task.type != SERVER_TASK_TYPE_CONTROL &&
             task.type != SERVER_TASK_TYPE_METRICS && task.type != SERVER_TASK_TYPE_BETELGEUSE_TELEMETRY &&
-            task.type != SERVER_TASK_TYPE_SLOT_GET) {
+            task.type != SERVER_TASK_TYPE_SLOT_GET &&
+            !(glimmer && (task.type == SERVER_TASK_TYPE_SLOT_SAVE || task.type == SERVER_TASK_TYPE_SLOT_RESTORE))) {
             send_error(task, "direct checkpoint mode supports text generation only", ERROR_TYPE_NOT_SUPPORTED);
             return true;
         }
@@ -4841,6 +4988,27 @@ private:
                         break;
                     }
 
+                    if (direct_backend && glimmer) {
+                        const int64_t t0 = ggml_time_us();
+                        int n_saved = 0;
+                        bool ok = false;
+                        try { ok = glimmer->session_save(task.slot_action.filepath, n_saved); }
+                        catch (const std::exception & e) { fprintf(stderr, "glimmer session save failed: %s\n", e.what()); }
+                        if (!ok) {
+                            send_error(task, "Unable to save Glimmer session", ERROR_TYPE_SERVER);
+                            break;
+                        }
+                        auto res = std::make_unique<server_task_result_slot_save_load>();
+                        res->id = task.id; res->id_slot = id_slot;
+                        res->filename = task.slot_action.filename;
+                        res->is_save = true;
+                        res->n_tokens = n_saved;
+                        res->n_bytes = std::filesystem::file_size(task.slot_action.filepath);
+                        res->t_ms = (ggml_time_us() - t0) / 1000.0;
+                        queue_results.send(std::move(res));
+                        break;
+                    }
+
                     if (!llama_state_seq_io_supported(ctx_tgt) ||
                             (ctx_dft && !llama_state_seq_io_supported(ctx_dft))) {
                         send_error(task, "Sequence state save is not supported by this context", ERROR_TYPE_NOT_SUPPORTED);
@@ -4906,6 +5074,29 @@ private:
                         // if requested slot is unavailable, we defer this task for processing later
                         SRV_DBG("requested slot is unavailable, defer task, id_task = %d\n", task.id);
                         queue_tasks.defer(std::move(task));
+                        break;
+                    }
+
+                    if (direct_backend && glimmer) {
+                        const int64_t t0 = ggml_time_us();
+                        std::vector<llama_token> toks;
+                        bool ok = false;
+                        try { ok = glimmer->session_restore(task.slot_action.filepath, toks); }
+                        catch (const std::exception & e) { fprintf(stderr, "glimmer session restore failed: %s\n", e.what()); }
+                        if (!ok) {
+                            send_error(task, "Unable to restore Glimmer session", ERROR_TYPE_INVALID_REQUEST);
+                            break;
+                        }
+                        slot->prompt.clear();
+                        slot->prompt.tokens.insert(toks);
+                        auto res = std::make_unique<server_task_result_slot_save_load>();
+                        res->id = task.id; res->id_slot = id_slot;
+                        res->filename = task.slot_action.filename;
+                        res->is_save = false;
+                        res->n_tokens = int(toks.size());
+                        res->n_bytes = std::filesystem::file_size(task.slot_action.filepath);
+                        res->t_ms = (ggml_time_us() - t0) / 1000.0;
+                        queue_results.send(std::move(res));
                         break;
                     }
 
@@ -5177,7 +5368,7 @@ private:
                 return;
             }
 
-            const llama_tokens prompt = slot.task->tokens.get_text_tokens();
+            const llama_tokens prompt = slot.task->tokens.get_tokens_with_media();
             int max_new = slot.n_predict_max >= 0 ? slot.n_predict_max : slot.n_ctx - (int) prompt.size();
             max_new = std::max(0, std::min(max_new, slot.n_ctx - (int) prompt.size()));
             if (slot.task->params.stream) {
@@ -5218,7 +5409,201 @@ private:
                         return token;
                     };
                 }
-                const auto stats = glimmer->generate(prompt, max_new, slot.task->params.cache_prompt, on_token, cancelled, sample);
+                std::vector<glimmer_media> media;
+                for (size_t i = 0; i < prompt.size();) {
+                    if (prompt[i] != LLAMA_TOKEN_NULL) {
+                        ++i;
+                        continue;
+                    }
+                    const auto * chunk = slot.task->tokens.find_chunk(i).get();
+                    const char * id = mtmd_input_chunk_get_id(chunk);
+                    glimmer_media m;
+                    m.pos = int(i);
+                    m.count = int(mtmd_input_chunk_get_n_tokens(chunk));
+                    m.id = id ? id : "";
+                    const int image_ordinal = int(media.size());
+                    m.encode = [&, chunk, i, image_ordinal]() -> const float * {
+                        const int image_total = int(media.size());
+                        const int n_embd_inp = int(llama_model_n_embd_inp(model_tgt));
+                        const size_t cn = mtmd_input_chunk_get_n_tokens(chunk);
+                        const char * cid = mtmd_input_chunk_get_id(chunk);
+                        const std::string key = mmproj_cache_prefix + "|" + (cid ? cid : "") + "|" + std::to_string(cn);
+                        auto cache_put = [&](const float * rows) {
+                            if (!rows || !mmproj_dynamic) return;
+                            auto & dst = mmproj_embd_cache[key];
+                            dst.assign(rows, rows + cn * size_t(n_embd_inp));
+                        };
+                        auto cit = mmproj_embd_cache.find(key);
+                        if (cit != mmproj_embd_cache.end()) {
+                            glimmer->mmproj_cache_hit();
+                            return cit->second.data();
+                        }
+                        if (mmproj_dynamic && !mmproj_gpu_ctx) ensure_dynamic_gpu_projector();
+                        bool gpu_ok = false;
+                        if (mmproj_dynamic && mmproj_gpu_ctx) {
+                            double free_mib = glimmer->vram_free_mib();
+                            gpu_ok = free_mib >= 1024.0;
+                            if (!gpu_ok) {
+                                release_dynamic_gpu_projector();
+                                fprintf(stderr, "glimmer mmproj: low free %.0f MiB after GPU load, using CPU\n", free_mib);
+                            }
+                        }
+                        if (mmproj_dynamic && mmproj_gpu_ctx && gpu_ok) {
+                            // Evict/encode/restore all happen inside this call: draft and
+                            // target residency are restored before text prefill resumes.
+                            // Encode the whole remaining batch, copy every embedding to the
+                            // host cache, then release the projector and restore residency
+                            // before text prefill resumes.
+                            glimmer->mmproj_phase_begin(GLIMMER_MMPROJ_ENCODING, 2, image_ordinal + 1, image_total, int(cn));
+                            mmproj_gpu_batch.reset(mtmd_batch_init(mmproj_gpu_ctx));
+                            std::vector<const mtmd_input_chunk *> batch_chunks{chunk};
+                            const float * grows = nullptr;
+                            bool batch_ok = mtmd_batch_add_chunk(mmproj_gpu_batch.get(), chunk) == 0;
+                            size_t idx_cur = i;
+                            while (batch_ok) {
+                                auto [next_chunk, next_idx] = slot.task->tokens.find_next_media_chunk(idx_cur);
+                                if (next_chunk == nullptr) break;
+                                if (mtmd_batch_add_chunk(mmproj_gpu_batch.get(), next_chunk->get()) != 0) break; // batch full: keep what fits
+                                batch_chunks.push_back(next_chunk->get());
+                                idx_cur = next_idx;
+                            }
+                            if (batch_ok) {
+                                size_t batch_tokens = 0;
+                                for (const auto * bc : batch_chunks) batch_tokens += mtmd_input_chunk_get_n_tokens(bc);
+                                auto encode_group = [&](const std::vector<const mtmd_input_chunk *> & grp) -> bool {
+                                    size_t grp_tokens = 0;
+                                    for (const auto * bc : grp) grp_tokens += mtmd_input_chunk_get_n_tokens(bc);
+                                    const double req_free = grp_tokens <= 256 ? 700.0 :
+                                                            grp_tokens <= 512 ? 900.0 :
+                                                            grp_tokens <= 1024 ? 1150.0 :
+                                                            grp_tokens <= 2048 ? 1700.0 :
+                                                            grp_tokens <= 4096 ? 2400.0 : 3200.0;
+                                    const double free_now = glimmer->vram_free_mib();
+                                    if (free_now < req_free) {
+                                        fprintf(stderr, "glimmer mmproj: encode admission denied tokens=%zu free=%.0f MiB required=%.0f MiB, using CPU\n",
+                                                grp_tokens, free_now, req_free);
+                                        return false;
+                                    }
+                                    mmproj_gpu_batch.reset(mtmd_batch_init(mmproj_gpu_ctx));
+                                    for (const auto * bc : grp) {
+                                        if (mtmd_batch_add_chunk(mmproj_gpu_batch.get(), bc) != 0) return false;
+                                    }
+                                    if (mtmd_batch_encode(mmproj_gpu_batch.get()) != 0) return false;
+                                    for (const auto * bc : grp) {
+                                        const float * br = mtmd_batch_get_output_embd(mmproj_gpu_batch.get(), bc);
+                                        if (!br) continue;
+                                        const char * bid = mtmd_input_chunk_get_id(bc);
+                                        const size_t bn = mtmd_input_chunk_get_n_tokens(bc);
+                                        const std::string bk = mmproj_cache_prefix + "|" + (bid ? bid : "") + "|" + std::to_string(bn);
+                                        auto & dst = mmproj_embd_cache[bk];
+                                        dst.assign(br, br + bn * size_t(n_embd_inp));
+                                    }
+                                    return true;
+                                };
+                                bool encoded = true;
+                                if (getenv("BEL_DIAG_NO_CPU_FALLBACK") == nullptr && glimmer->vram_free_mib() < 1100.0) {
+                                    release_dynamic_gpu_projector();
+                                    for (size_t j = 0; j < batch_chunks.size(); ++j) {
+                                        const auto * bc = batch_chunks[j];
+                                        const auto & m = media[image_ordinal + j];
+                                        if (encode_mtmd_chunk(slot, slot.mbatch, m.pos) != 0) continue;
+                                        const float * rows = mtmd_batch_get_output_embd(slot.mbatch.get(), bc);
+                                        if (!rows) continue;
+                                        const char * bid = mtmd_input_chunk_get_id(bc);
+                                        const size_t bn = mtmd_input_chunk_get_n_tokens(bc);
+                                        const std::string bk = mmproj_cache_prefix + "|" + (bid ? bid : "") + "|" + std::to_string(bn);
+                                        auto & dst = mmproj_embd_cache[bk];
+                                        dst.assign(rows, rows + bn * size_t(n_embd_inp));
+                                        if (j == 0) grows = dst.data();
+                                    }
+                                    return grows;
+                                }
+                                if (batch_tokens > 768) {
+                                    release_dynamic_gpu_projector();
+                                    encoded = ensure_dynamic_gpu_projector(mmproj_gpu_needed_mib + 200);
+                                    if (encoded) {
+                                        mmproj_gpu_batch.reset(mtmd_batch_init(mmproj_gpu_ctx));
+                                        batch_chunks.clear();
+                                        batch_chunks.push_back(chunk);
+                                        batch_ok = mtmd_batch_add_chunk(mmproj_gpu_batch.get(), chunk) == 0;
+                                        idx_cur = i;
+                                        while (batch_ok) {
+                                            auto [next_chunk, next_idx] = slot.task->tokens.find_next_media_chunk(idx_cur);
+                                            if (next_chunk == nullptr) break;
+                                            if (mtmd_batch_add_chunk(mmproj_gpu_batch.get(), next_chunk->get()) != 0) break;
+                                            batch_chunks.push_back(next_chunk->get());
+                                            idx_cur = next_idx;
+                                        }
+                                    }
+                                }
+                                if (encoded) {
+                                    std::vector<const mtmd_input_chunk *> grp;
+                                    size_t grp_tokens = 0;
+                                    auto flush = [&]() {
+                                        if (grp.empty()) return;
+                                        if (!encode_group(grp)) encoded = false;
+                                        grp.clear();
+                                        grp_tokens = 0;
+                                    };
+                                    for (const auto * bc : batch_chunks) {
+                                        const size_t tn = mtmd_input_chunk_get_n_tokens(bc);
+                                        if (!grp.empty() && grp_tokens + tn > 256) flush();
+                                        grp.push_back(bc);
+                                        grp_tokens += tn;
+                                    }
+                                    flush();
+                                    if (encoded) {
+                                        const char * bid = mtmd_input_chunk_get_id(chunk);
+                                        const size_t bn = mtmd_input_chunk_get_n_tokens(chunk);
+                                        const std::string bk = mmproj_cache_prefix + "|" + (bid ? bid : "") + "|" + std::to_string(bn);
+                                        auto it = mmproj_embd_cache.find(bk);
+                                        if (it != mmproj_embd_cache.end()) grows = it->second.data();
+                                    }
+                                }
+                            }
+                            glimmer->mmproj_phase_end();
+                            if (grows) {
+                                if (const char * dump = getenv("BEL_DEBUG_EMBD_DUMP")) {
+                                    FILE * df = fopen(dump, "wb");
+                                    if (df) { fwrite(grows, sizeof(float), cn * size_t(n_embd_inp), df); fclose(df); }
+                                }
+                                release_dynamic_gpu_projector();
+                                return grows;
+                            }
+                            fprintf(stderr, "glimmer mmproj: dynamic GPU encode failed, restoring and using CPU projector\n");
+                            release_dynamic_gpu_projector();
+                        }
+                        // CPU projector fallback (also the plain path for non-dynamic modes)
+                        glimmer->mmproj_phase_begin(GLIMMER_MMPROJ_ENCODING, mmproj_resolved_mode == 1 ? 2 : 1, image_ordinal + 1, image_total, int(cn));
+                        const float * rows = slot.mbatch ? mtmd_batch_get_output_embd(slot.mbatch.get(), chunk) : nullptr;
+                        if (!rows && encode_mtmd_chunk(slot, slot.mbatch, i) == 0) {
+                            rows = mtmd_batch_get_output_embd(slot.mbatch.get(), chunk);
+                        }
+                        glimmer->mmproj_phase_end();
+                        if (rows) {
+                            cache_put(rows);
+                            if (const char * dump = getenv("BEL_DEBUG_EMBD_DUMP")) {
+                                FILE * df = fopen(dump, "wb");
+                                if (df) { fwrite(rows, sizeof(float), cn * size_t(n_embd_inp), df); fclose(df); }
+                            }
+                        }
+                        return rows;
+                    };
+                    i += m.count;
+                    media.push_back(std::move(m));
+                }
+                glimmer_stats stats;
+                try {
+                    stats = glimmer->generate(prompt, media, max_new, slot.task->params.cache_prompt, on_token, cancelled, sample);
+                } catch (const std::exception & e) {
+                    release_dynamic_gpu_projector();
+                    slot.mbatch.reset();
+                    send_error(slot, std::string("Glimmer: ") + e.what());
+                    slot.release();
+                    return;
+                }
+                release_dynamic_gpu_projector();
+                slot.mbatch.reset();
                 if (cancelled()) {
                     slot.release();
                     return;
@@ -7364,7 +7749,7 @@ server_context_meta server_context::get_meta() const {
             /* model_tags              */ impl->model_tags,
             /* model_path              */ impl->params_base.model.path,
             /* model_output_modalities */ {"text"},
-            /* has_mtmd                */ false,
+            /* has_mtmd                */ impl->mctx != nullptr,
             /* has_inp_image           */ impl->chat_params.allow_image,   // the engine's own vision tower
             /* has_inp_audio           */ false,
             /* has_inp_video           */ false,
@@ -7538,7 +7923,7 @@ std::unique_ptr<server_res_generator> server_routes::handle_completions_impl(
         std::vector<server_tokens> inputs;
 
         std::shared_ptr<const direct_image_files> direct_images;
-        if (ctx_server.direct_backend && !files.empty() && prompt.is_string()) {
+        if (ctx_server.direct_backend && !ctx_server.has_glimmer() && !files.empty() && prompt.is_string()) {
             // Each media marker becomes an Inkling image part (<|message_X|><|content_image|><|unused_200054|><|end_message|>) as the template renders it.
             // The engine expands each placeholder into the picture's image tokens.
             const std::string marker = get_media_marker(), END = "<|end_message|>", TEXT = "<|content_text|>";
@@ -7618,10 +8003,14 @@ std::unique_ptr<server_res_generator> server_routes::handle_completions_impl(
             direct_images = std::move(owned);
         } else if (res_type != TASK_RESPONSE_TYPE_NONE && ctx_server.mctx != nullptr) {
             // This is the case used by OAI compatible chat path with MTMD. TODO It can be moved to the path below.
+            if (ctx_server.mmproj_dynamic && ctx_server.glimmer) ctx_server.glimmer->mmproj_phase_begin(GLIMMER_MMPROJ_PREPROCESSING, 0, 0, 0, 0);
             inputs.push_back(process_mtmd_prompt(ctx_server.mctx, prompt.get<std::string>(), files, ctx_server.init_opt));
+            if (ctx_server.mmproj_dynamic && ctx_server.glimmer) ctx_server.glimmer->mmproj_phase_end();
         } else {
             // Everything else, including multimodal completions.
+            if (ctx_server.mmproj_dynamic && ctx_server.glimmer) ctx_server.glimmer->mmproj_phase_begin(GLIMMER_MMPROJ_PREPROCESSING, 0, 0, 0, 0);
             inputs = tokenize_input_prompts(ctx_server.vocab, ctx_server.mctx, prompt, true, true, ctx_server.init_opt);
+            if (ctx_server.mmproj_dynamic && ctx_server.glimmer) ctx_server.glimmer->mmproj_phase_end();
         }
 
         // tasks.reserve(inputs.size()); // TODO: this is inaccurate due to child tasks

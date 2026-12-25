@@ -22,6 +22,8 @@ struct llama_moe_cache_snapshot {
         std::vector<int8_t>  list_of;
         std::vector<float>   crf;
         std::vector<int64_t> last_use;
+        std::vector<int64_t> seed_until;
+        std::vector<int32_t> pf_count;
         std::vector<int64_t> clock;
         std::vector<std::vector<int32_t>> canonical_slots;
     };
@@ -117,6 +119,12 @@ public:
     bool resize_dynamic(int32_t target_dyn_slots_per_group);
     llama_moe_cache_snapshot export_snapshot() const;
     void restore_snapshot(const llama_moe_cache_snapshot & snap);
+
+    bool nemo_oracle_get(int32_t src_blk, int32_t & tgt_blk,
+            ggml_tensor *& scale, ggml_tensor *& bias,
+            ggml_tensor *& down, ggml_tensor *& up) const;
+    void nemo_oracle_set_pred(int32_t src_blk, int32_t tgt_blk,
+            ggml_tensor * pred_ids, ggml_tensor * pred_scores) const;
 
 private:
     struct impl;

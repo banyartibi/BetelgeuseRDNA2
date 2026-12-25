@@ -339,10 +339,20 @@ function renderGlimmerHero(data){
  const ph=(data.server?.phase||'idle').toUpperCase();
  const tokPh=g.last_token_phase&&g.phase!=='idle'?` · ${g.last_token_phase}`:'';
  const gsState=$('gsState');
- gsState.textContent=ph+tokPh;
- gsState.className=g.phase==='decode'?'hot':g.phase==='prefill'?'accent':'';
+ const mmActive=g.mmproj_phase&&g.mmproj_phase!=='idle';
+ if(mmActive){
+   const mmBe=g.mmproj_backend==='gpu'?'GPU':g.mmproj_backend==='cpu'?'CPU':'';
+   const mmImg=g.mmproj_image_total?` · image ${g.mmproj_image_index||1}/${g.mmproj_image_total}`:'';
+   const mmTok=g.mmproj_tokens?` · ${fmt(g.mmproj_tokens)} tok`:'';
+   const mmEl=((Number(g.mmproj_elapsed_ms||0))/1000).toFixed(1);
+   gsState.textContent=`${g.mmproj_phase}${mmBe?' · '+mmBe:''}${mmImg}${mmTok} · ${mmEl}s`;
+   gsState.className='accent';
+ } else {
+   gsState.textContent=ph+tokPh;
+ }
+ if(!mmActive) gsState.className=g.phase==='decode'?'hot':g.phase==='prefill'?'accent':'';
  setText('gsBasin',g.basin_bits>0?`${basinLabel} · ${fmtBytes(kvTot)} · hot ${fmt(g.basin_hot_len)}`:'Native Q4_0');
- setText('gsMt12',hasNumber(g.mt12_effective_bpw)?`${Number(g.mt12_effective_bpw).toFixed(2)} bpw · ${Number(g.mt12_compression_ratio||0).toFixed(2)}x · ${g.spilled_tensors||0} spill`:'—');
+ setText('gsMt12',g.iq3_target?`IQ3 ${Number(g.mt12_effective_bpw||3.0625).toFixed(2)} bpw · ${g.spilled_tensors||0} spill`:(hasNumber(g.mt12_effective_bpw)?`${Number(g.mt12_effective_bpw).toFixed(2)} bpw · ${Number(g.mt12_compression_ratio||0).toFixed(2)}x · ${g.spilled_tensors||0} spill`:'—'));
 }
 function renderSlots(data){
  const slots=data?.slots||[],glimmer=isGlimmerBackend(data),moe=isMoEModel(data);
@@ -469,7 +479,8 @@ function render(data){
   instPrefill=phase==='prefill'?Number(g.instant_prefill_tps||0):0;
   const rollDecode=Number(g.rolling_decode_tps||0),rollPrefill=Number(g.rolling_prefill_tps||0);
   const headlineDecode=phase==='decode'&&instDecode>0?instDecode:(rollDecode>0?rollDecode:avgDecode);
-  const headlinePrefill=phase==='prefill'&&instPrefill>0?instPrefill:(rollPrefill>0?rollPrefill:avgPrefill);
+  const mmActiveNow=g.mmproj_phase&&g.mmproj_phase!=='idle';
+  const headlinePrefill=mmActiveNow?0:(phase==='prefill'&&instPrefill>0?instPrefill:(rollPrefill>0?rollPrefill:avgPrefill));
   setText('decode',rate(headlineDecode));
   setText('decodeTag',phase==='decode'?'live':(rollDecode>0?'rolling':'avg'));
   $('decodeTag').className='rate-tag'+(phase==='decode'?' decode':'');
@@ -480,7 +491,7 @@ function render(data){
   setText('reasonTps',hasNumber(rTps)?`${rate(rTps)} tok/s (${fmt(g.reasoning_tokens_total||0)})`:`${fmt(g.reasoning_tokens_total||0)} tok`);
   setText('outputTps',hasNumber(oTps)?`${rate(oTps)} tok/s (${fmt(g.output_tokens_total||0)})`:`${fmt(g.output_tokens_total||0)} tok`);
   setText('prefill',rate(headlinePrefill));
-  setText('prefillTag',phase==='prefill'?'live':(rollPrefill>0?'rolling':'avg'));
+  setText('prefillTag',mmActiveNow?g.mmproj_phase:(phase==='prefill'?'live':(rollPrefill>0?'rolling':'avg')));
   $('prefillTag').className='rate-tag'+(phase==='prefill'?' live':'');
   setText('prefillMeta',phase==='prefill'?'live chunk rate':'last chunk · cumulative avg');
   setText('promptInfo',`${fmt(perf.prompt_tokens_total)} processed · ${fmt(perf.prompt_tokens_cached_total||0)} cached (${hasNumber(perf.cache_hit_rate)?(Number(perf.cache_hit_rate)*100).toFixed(0)+'%':'0%'})`);

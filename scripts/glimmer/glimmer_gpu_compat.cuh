@@ -218,7 +218,18 @@ static __device__ __forceinline__ int glimmer_dp4a(int a, int b, int c) {
 #endif
 }
 
+// Per-byte SIMD helpers of the IQ3 kernels: 0xff where the bytes differ, and wrapping a - b.
+static __device__ __forceinline__ unsigned glimmer_vcmpne4(unsigned a, unsigned b) {
+    const unsigned x = a ^ b;
+    return ((((x & 0x7f7f7f7fu) + 0x7f7f7f7fu) | x) >> 7 & 0x01010101u) * 0xffu;
+}
+static __device__ __forceinline__ unsigned glimmer_vsub4(unsigned a, unsigned b) {
+    return ((a | 0x80808080u) - (b & 0x7f7f7f7fu)) ^ ((a ^ ~b) & 0x80808080u);
+}
+
 #define __shfl_sync(mask, ...)      glimmer_shfl(__VA_ARGS__)
+#define __vcmpne4(a, b)             glimmer_vcmpne4(a, b)
+#define __vsub4(a, b)               glimmer_vsub4(a, b)
 #define __shfl_xor_sync(mask, ...)  glimmer_shfl_xor(__VA_ARGS__)
 #define __shfl_up_sync(mask, ...)   glimmer_shfl_up(__VA_ARGS__)
 #define __shfl_down_sync(mask, ...) glimmer_shfl_down(__VA_ARGS__)

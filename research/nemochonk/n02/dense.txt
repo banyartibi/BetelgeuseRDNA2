@@ -1,0 +1,9 @@
+ggml_cuda_init: found 1 CUDA devices (Total VRAM: 11909 MiB):
+  Device 0: NVIDIA GeForce RTX 3060, compute capability 8.6, VMM: yes, VRAM: 11909 MiB
+elements=805306368 base=116 escapes=20201383 bytes=1140080768 bpw=11.325685 encode_s=2.4461 raw_GBs=0.658
+different_bf16_words=0
+plain ms=4.42573 physical_GBs=363.92 equiv_GBs=363.92 reg=37 local=0 warps=48
+checksum ms=3.14061 physical_GBs=363.01 equiv_GBs=512.83 reg=40 local=0 warps=48
+fused ms=3.61664 physical_GBs=315.23 equiv_GBs=445.33 reg=40 local=0 warps=48
+gemv_bit_identical=1
+ggml_host_ms=4.41479 nmse=4.48081e-14 max_abs=2.98023e-07 same_argmax=1

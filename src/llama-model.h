@@ -655,6 +655,7 @@ struct llama_layer {
 
     // metis16 per-pass hyper-connection mixes, attention pass LoRA, expert route embeddings
     struct ggml_tensor * hc_attn_mix         = nullptr;
+    struct ggml_tensor * hc_moe_read         = nullptr;
     struct ggml_tensor * hc_attn_read        = nullptr;
     struct ggml_tensor * hc_attn_write       = nullptr;
     struct ggml_tensor * hc_ffn_mix          = nullptr;
@@ -891,6 +892,7 @@ struct llama_model {
 
     // DeepSeek-V4
     struct ggml_tensor * hc_head_fn    = nullptr;
+    struct ggml_tensor * hc_head_read  = nullptr;
     struct ggml_tensor * hc_head_base  = nullptr;
     struct ggml_tensor * hc_head_scale = nullptr;
 
@@ -1018,6 +1020,7 @@ struct llama_model {
     llama_ftype ftype() const;
 
     size_t size() const; // file size
+    int nemo_expert_file(const ggml_tensor * t, size_t & offset) const;
     size_t drop_mmap_cache() const;
     size_t drop_mmap_cache_tensor(const struct ggml_tensor * t) const; // drop only the mapping holding tensor `t`
     void advise_mmap_random() const;

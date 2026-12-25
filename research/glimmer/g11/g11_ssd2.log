@@ -1,0 +1,33 @@
+0.00.001.070 I bel config: ctx=1056768 kv=f16/f16 placement=host host_mib=0 hot_mib=0 expert_cache_mib=0 prefill_min=512 prefill_ubatch=0 graph_min_free_mib=256 verify=sequential
+0.00.001.134 I srv  llama_server: initializing ...
+0.00.168.123 I cmn  common_param: common_params_print_info: verbosity = 3 (adjust with the `-lv N` CLI arg)
+0.00.168.317 W srv  server_setup: security: no API key is set and CORS allows all origins (see https://github.com/ggml-org/llama.cpp/pull/25655)
+0.00.519.693 W llama_model_loader: unknown type fq4_g256
+0.00.734.867 W load: setting token '<|message|>' (200023) attribute to USER_DEFINED (16), old attributes: 8
+0.00.740.091 W load: setting token '<|start|>' (200022) attribute to USER_DEFINED (16), old attributes: 8
+0.00.760.696 W llama_model_loader: tensor overrides to CPU are used with mmap enabled - consider using --load-mode none for better performance
+0.18.004.150 W llama_context: n_ctx_seq (1056768) > n_ctx_train (1048576) -- possible training context overflow
+0.18.334.686 W load: setting token '<|message|>' (200023) attribute to USER_DEFINED (16), old attributes: 8
+0.18.339.386 W load: setting token '<|start|>' (200022) attribute to USER_DEFINED (16), old attributes: 8
+glimmer: MT12 mode=da2 context=1056768 batch=256 basin=4 DMA=4 ZipVerify=1 draft=43224.gguf ngram=0 trace=0
+0.21.285.478 I srv  init_glimmer: Glimmer: images enabled, projector on the CPU (dynamic GPU on demand)
+0.21.313.716 I srv  server_run_i: model loaded
+0.21.313.908 I srv  server_on_li: listening on http://127.0.0.1:9931
+glimmer session: restored 4169 tokens from /home/zyxciss/.cache/betelgeuse/sessions/smoke.bin
+0.23.838.267 I slot       select: id  0 | task -1 | selected slot by LRU, n_tokens = 4169, t_last = -1
+glimmer: mode=da2 pp=4192 cached=4169 pp_ms=437.33 emitted=2 rounds=2 commit=1.000 proposal_ms/rd=99.828 verify_ms/rd=166.440 decode_ms=552.79 free_mib=78.94
+0.24.829.389 I slot print_timing: id  0 | task 1 | prompt eval time =     437.33 ms /    23 tokens (   19.01 ms per token,    52.59 tokens per second)
+0.24.829.396 I slot print_timing: id  0 | task 1 |        eval time =     552.78 ms /     2 tokens (  552.78 ms per token,     1.81 tokens per second)
+0.24.829.396 I slot print_timing: id  0 | task 1 |       total time =     990.12 ms /    25 tokens
+0.24.829.398 I slot print_timing: id  0 | task 1 |    graphs reused =          0
+0.24.829.398 I slot print_timing: id  0 | task 1 |   graph reallocs =          0    /     0        (same size) / (changed size)
+0.24.829.399 I slot print_timing: id  0 | task 1 | draft acceptance = 0.00000 (    0 accepted /    30 generated), mean len =  1.00
+0.24.830.078 I slot      release: id  0 | task 1 | stop processing: n_tokens = 4192, truncated = 0
+0.24.862.858 I srv    operator(): operator(): cleaning up before exit...
+mt_codec(12b) avg_bits/triple=7.3420 mag_bpw=2.4473 (+sign=3.4473)
+codec=MT12 tensors=417 tested=0 raw=13668475392 stored=10076652160 (linear 8616334720 + ev 1460317440) bpw=3.041026 norms=5617664 resident_mib=9615.212
+mt_payload_max=665 min_length=5
+arena_mib=8248.714 packed_device_mib=8217.177 arena_slack_mib=31.537 pinned_mib=1827.381 stage_mib=47.490 dma_slots=4 use_zv=1 total_bpw=3.178591
+basin_est gpu_hot_mib=104.00 gpu_index_mib=117.91 gpu_meta_mib=7.68 gpu_total_mib=229.59 host_pinned_mib=3563.62 max_blocks=66048
+basin layers=13 host_bits=4 hot=8192 capacity=1056768 index=sphere4
+dflash ngl=6 device_features=1 draft_ctx=2304 draft_kv=q4_0

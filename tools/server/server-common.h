@@ -252,6 +252,9 @@ public:
 
     llama_tokens get_text_tokens() const;
 
+    // one entry per KV cell, LLAMA_TOKEN_NULL for the media rows
+    const llama_tokens & get_tokens_with_media() const { return tokens; }
+
     std::vector<char> serialize() const;
     static server_tokens deserialize(const llama_tokens & packed, bool has_mtmd);
 

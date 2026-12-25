@@ -1,0 +1,7 @@
+0.00.000.952 I bel config: ctx=1056768 kv=f16/f16 placement=host host_mib=0 hot_mib=0 expert_cache_mib=0 prefill_min=512 prefill_ubatch=0 graph_min_free_mib=256 verify=sequential
+0.00.001.014 I srv  llama_server: initializing ...
+0.00.115.314 I cmn  common_param: common_params_print_info: verbosity = 3 (adjust with the `-lv N` CLI arg)
+0.00.115.447 W srv  server_setup: security: no API key is set and CORS allows all origins (see https://github.com/ggml-org/llama.cpp/pull/25655)
+0.00.115.491 E srv         start: couldn't bind HTTP server socket, hostname: 127.0.0.1, port: 9931
+0.00.115.493 I srv    operator(): operator(): cleaning up before exit...
+0.00.115.539 E srv  server_run_i: exiting due to HTTP server error

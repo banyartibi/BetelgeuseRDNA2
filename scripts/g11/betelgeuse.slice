@@ -1,0 +1,9 @@
+[Unit]
+Description=Betelgeuse Glimmer production slice
+Before=slices.target
+
+[Slice]
+MemoryHigh=12.5G
+MemoryMax=14G
+MemorySwapMax=4G
+OOMScoreAdjust=500

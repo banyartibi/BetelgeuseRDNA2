@@ -12290,6 +12290,71 @@ static void ggml_compute_forward_internal_saxpy(
     }
 }
 
+// NemoChonk BF16 exponent-window matmul (reference; see src/nemochonk-bf16win.h)
+static void ggml_compute_forward_internal_nemo_bf16win_mm(
+        const ggml_compute_params * params,
+        ggml_tensor * dst) {
+    const ggml_tensor * x       = dst->src[0];
+    const ggml_tensor * raw     = dst->src[1];
+    const ggml_tensor * codes   = dst->src[2];
+    const ggml_tensor * offsets = dst->src[3];
+    const ggml_tensor * escapes = dst->src[4];
+
+    GGML_ASSERT(x->type == GGML_TYPE_F32 && dst->type == GGML_TYPE_F32);
+    GGML_ASSERT(raw->type == GGML_TYPE_I8 && codes->type == GGML_TYPE_I8 &&
+                offsets->type == GGML_TYPE_I32 && escapes->type == GGML_TYPE_I8);
+    GGML_ASSERT(ggml_is_contiguous(x) && ggml_is_contiguous(dst));
+
+    const uint32_t base   = (uint32_t) dst->op_params[GGML_INTERNAL_OP_PARAMS];
+    const int64_t  padded = (int64_t) dst->op_params[GGML_INTERNAL_OP_PARAMS + 1];
+    const int64_t  rows   = dst->ne[0];
+    const int64_t  cols   = x->ne[0];
+    const int64_t  tokens = dst->ne[1];
+    const int64_t  blocks_per_row = padded / 256;
+
+    const uint8_t  * raw_d   = (const uint8_t *) raw->data;
+    const uint8_t  * codes_d = (const uint8_t *) codes->data;
+    const uint32_t * offs_d  = (const uint32_t *) offsets->data;
+    const uint8_t  * escs_d  = (const uint8_t *) escapes->data;
+    const float    * x_d     = (const float *) x->data;
+    float          * dst_d   = (float *) dst->data;
+
+    const int64_t work = rows * tokens;
+    const int64_t w0 = work * params->ith / params->nth;
+    const int64_t w1 = work * (params->ith + 1) / params->nth;
+
+    for (int64_t wi = w0; wi < w1; ++wi) {
+        const int64_t t = wi / rows;
+        const int64_t row = wi % rows;
+        const float * x_tok = x_d + t * cols;
+        float dot = 0.0f;
+        for (int64_t blk_rel = 0; blk_rel < blocks_per_row; ++blk_rel) {
+            const int64_t blk = row * blocks_per_row + blk_rel;
+            uint32_t cursor = offs_d[blk];
+            const uint8_t * cp = codes_d + blk * 96;
+            uint32_t words[32];
+            for (int w = 0; w < 32; ++w) {
+                words[w] = cp[w] | (cp[w + 32] << 8) | (cp[w + 64] << 16);
+            }
+            const int64_t col0 = blk_rel * 256;
+            for (int i = 0; i < 256; ++i) {
+                const unsigned code = (words[i % 32] >> (3 * (i / 32))) & 7;
+                const unsigned sm = raw_d[blk * 256 + i];
+                const unsigned e = code == 7 ? escs_d[cursor++] : base + code;
+                const int64_t col = col0 + i;
+                if (col < cols) {
+                    const uint32_t v = ((sm & 128) << 8) | (e << 7) | (sm & 127);
+                    const uint32_t bits32 = v << 16;
+                    float wbf;
+                    memcpy(&wbf, &bits32, sizeof(wbf));
+                    dot = fmaf(wbf, x_tok[col], dot);
+                }
+            }
+        }
+        dst_d[t * rows + row] = dot;
+    }
+}
+
 typedef void (*ggml_internal_op_fun)(const ggml_compute_params * params, ggml_tensor * dst);
 
 static const struct {
@@ -12297,6 +12362,7 @@ static const struct {
     ggml_internal_op_fun fun;
 } ggml_internal_ops[] = {
     { "ggml_internal_saxpy", ggml_compute_forward_internal_saxpy },
+    { "nemo_bf16win_mm", ggml_compute_forward_internal_nemo_bf16win_mm },
 };
 
 static ggml_internal_op_fun ggml_internal_op_find(const char * id) {

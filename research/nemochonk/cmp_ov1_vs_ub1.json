@@ -1,0 +1,39 @@
+{
+  "a": "/home/zyxciss/fluxaeros-data/nemochonk-n01/logs/parity2/traces/ov1.nct1",
+  "b": "/home/zyxciss/fluxaeros-data/nemochonk-n01/logs/parity2/traces/ub1.nct1",
+  "common_pos_layers": 84,
+  "exact_rank_match": 65,
+  "exact_rank_frac": 0.7738095238095238,
+  "exact_set_match": 80,
+  "exact_set_frac": 0.9523809523809523,
+  "mean_jaccard": 0.9913419913419913,
+  "max_score_diff_on_exact_rank": 0.030915141105651855,
+  "first_set_diff": {
+    "pos": 2,
+    "layer": 12,
+    "a": [
+      160,
+      185,
+      421,
+      219,
+      398,
+      123,
+      458,
+      30,
+      157,
+      470
+    ],
+    "b": [
+      160,
+      185,
+      421,
+      219,
+      398,
+      123,
+      458,
+      30,
+      157,
+      507
+    ]
+  }
+}

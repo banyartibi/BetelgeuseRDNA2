@@ -789,9 +789,12 @@ static best_fattn_kernel ggml_cuda_get_best_fattn_kernel(const int device, const
     // 192 satisfies % 64 == 0 but has no vec instance (DKQ != DV); force it onto the MMA path.
     const bool can_use_vector_kernel = Q->ne[0] <= 256 && Q->ne[0] % 64 == 0 && Q->ne[0] != 192 && K->ne[1] % FATTN_KQ_STRIDE == 0;
 
-    if (cc == GGML_CUDA_CC_AMPERE_GA10X && can_use_vector_kernel && Q->ne[0] == 256 &&
-            Q->ne[1] > 1 && Q->ne[1] <= 8 && Q->ne[3] == 1 && mask && mask->ne[2] == 1 &&
-            K->type == GGML_TYPE_Q4_0 && V->type == GGML_TYPE_Q4_0 &&
+    const bool canonical_shape = (Q->ne[0] == 256 && Q->ne[1] <= 8) ||
+                                 (Q->ne[0] == 128 && gqa_ratio == 16 && Q->ne[1] <= 16);
+    if (cc == GGML_CUDA_CC_AMPERE_GA10X && can_use_vector_kernel && canonical_shape &&
+            Q->ne[3] == 1 && mask && mask->ne[2] == 1 &&
+            ((K->type == GGML_TYPE_Q4_0 && V->type == GGML_TYPE_Q4_0 && Q->ne[1] > 1) ||
+             (K->type == GGML_TYPE_F16  && V->type == GGML_TYPE_F16  && Q->ne[1] >= 1)) &&
             ggml_cuda_get_fattn_vec_case(Q->ne[0], K->type, V->type)) {
         static const bool canonical_rows = [] {
             const char * value = getenv("GGML_CUDA_EXPERIMENTAL_FATTN_CANONICAL_ROWS");

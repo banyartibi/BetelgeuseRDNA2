@@ -1,0 +1,55 @@
+0.00.001.015 I bel config: ctx=1056768 kv=f16/f16 placement=host host_mib=0 hot_mib=0 expert_cache_mib=0 prefill_min=512 prefill_ubatch=0 graph_min_free_mib=256 verify=sequential
+0.00.001.079 I srv  llama_server: initializing ...
+0.00.098.095 I cmn  common_param: common_params_print_info: verbosity = 3 (adjust with the `-lv N` CLI arg)
+0.00.098.228 W srv  server_setup: security: no API key is set and CORS allows all origins (see https://github.com/ggml-org/llama.cpp/pull/25655)
+0.00.356.859 W llama_model_loader: unknown type fq4_g256
+0.00.488.786 W load: setting token '<|message|>' (200023) attribute to USER_DEFINED (16), old attributes: 8
+0.00.491.597 W load: setting token '<|start|>' (200022) attribute to USER_DEFINED (16), old attributes: 8
+0.00.508.708 W llama_model_loader: tensor overrides to CPU are used with mmap enabled - consider using --load-mode none for better performance
+0.10.639.530 W llama_context: n_ctx_seq (1056768) > n_ctx_train (1048576) -- possible training context overflow
+0.10.904.674 W load: setting token '<|message|>' (200023) attribute to USER_DEFINED (16), old attributes: 8
+0.10.907.632 W load: setting token '<|start|>' (200022) attribute to USER_DEFINED (16), old attributes: 8
+glimmer: MT12 mode=da2 context=1056768 batch=256 basin=4 DMA=4 ZipVerify=1 draft=43224.gguf ngram=0 trace=1
+0.16.729.967 I srv  init_glimmer: Glimmer: images enabled, projector on the CPU (dynamic GPU on demand)
+0.16.758.838 I srv  server_run_i: model loaded
+0.16.759.382 I srv  server_on_li: listening on http://127.0.0.1:9931
+0.18.332.182 I slot       select: id  0 | task -1 | selected slot by LRU, n_tokens = 0, t_last = -1
+glimmer mmproj: prepare step draft_released pos_max=-1 state_bytes=0
+glimmer mmproj: prepare step fq4_buffers_evicted bytes=787921300
+glimmer mmproj: evicted 751.4 MiB free_mib=2390.9 needed_mib=2223 ok=1
+glimmer mmproj: loading GPU projector...
+glimmer mmproj: GPU projector load ok
+glimmer mmproj: dynamic GPU encode failed, restoring and using CPU projector
+0.20.417.667 W load: setting token '<|message|>' (200023) attribute to USER_DEFINED (16), old attributes: 8
+0.20.420.638 W load: setting token '<|start|>' (200022) attribute to USER_DEFINED (16), old attributes: 8
+glimmer mmproj: restored target+draft residency free_mib=182.9
+glimmer_round: phase=transition drafter=dflash pos=3244 width=7 rows=8 committed=4 accepted=3 acceptance=0.42857 proposal_ms=152.078 verify_ms=90.376 total_ms=248.758 tps=16.08
+glimmer_round: phase=reasoning drafter=dflash pos=3248 width=15 rows=16 committed=4 accepted=3 acceptance=0.20000 proposal_ms=10.938 verify_ms=97.043 total_ms=113.867 tps=35.13
+glimmer_round: phase=reasoning drafter=dflash pos=3252 width=15 rows=16 committed=10 accepted=9 acceptance=0.60000 proposal_ms=11.022 verify_ms=85.656 total_ms=108.626 tps=92.06
+glimmer_round: phase=reasoning drafter=dflash pos=3262 width=7 rows=8 committed=2 accepted=1 acceptance=0.14286 proposal_ms=10.924 verify_ms=89.568 total_ms=103.634 tps=19.30
+glimmer_round: phase=reasoning drafter=dflash pos=3264 width=7 rows=8 committed=5 accepted=4 acceptance=0.57143 proposal_ms=10.972 verify_ms=85.304 total_ms=103.110 tps=48.49
+glimmer_round: phase=reasoning drafter=dflash pos=3269 width=15 rows=16 committed=2 accepted=1 acceptance=0.06667 proposal_ms=14.624 verify_ms=85.751 total_ms=103.532 tps=19.32
+glimmer_round: phase=reasoning drafter=dflash pos=3271 width=7 rows=8 committed=2 accepted=1 acceptance=0.14286 proposal_ms=10.972 verify_ms=85.038 total_ms=99.010 tps=20.20
+glimmer_round: phase=reasoning drafter=dflash pos=3273 width=7 rows=8 committed=4 accepted=3 acceptance=0.42857 proposal_ms=11.003 verify_ms=84.379 total_ms=100.809 tps=39.68
+glimmer_round: phase=reasoning drafter=dflash pos=3277 width=7 rows=8 committed=2 accepted=1 acceptance=0.14286 proposal_ms=11.007 verify_ms=84.302 total_ms=98.142 tps=20.38
+glimmer_round: phase=reasoning drafter=dflash pos=3279 width=15 rows=16 committed=4 accepted=3 acceptance=0.20000 proposal_ms=10.931 verify_ms=91.308 total_ms=108.184 tps=36.97
+glimmer_round: phase=transition drafter=dflash pos=3283 width=15 rows=16 committed=9 accepted=8 acceptance=0.53333 proposal_ms=11.045 verify_ms=85.835 total_ms=107.448 tps=83.76
+glimmer_round: phase=final drafter=dflash pos=3292 width=7 rows=8 committed=2 accepted=1 acceptance=0.14286 proposal_ms=10.989 verify_ms=84.449 total_ms=98.369 tps=20.33
+glimmer_round: phase=transition drafter=dflash pos=3294 width=7 rows=8 committed=2 accepted=1 acceptance=0.14286 proposal_ms=10.984 verify_ms=84.272 total_ms=97.330 tps=20.55
+glimmer: mode=da2 pp=3244 cached=0 pp_ms=61648.52 emitted=52 rounds=13 commit=4.000 proposal_ms/rd=22.115 verify_ms/rd=87.175 decode_ms=1490.96 free_mib=162.94
+1.21.474.344 I slot print_timing: id  0 | task 0 | prompt eval time =   61648.52 ms /  3244 tokens (   19.00 ms per token,    52.62 tokens per second)
+1.21.474.348 I slot print_timing: id  0 | task 0 |        eval time =    1490.96 ms /    52 tokens (   29.23 ms per token,    34.21 tokens per second)
+1.21.474.348 I slot print_timing: id  0 | task 0 |       total time =   63139.48 ms /  3296 tokens
+1.21.474.351 I slot print_timing: id  0 | task 0 |    graphs reused =          0
+1.21.474.351 I slot print_timing: id  0 | task 0 |   graph reallocs =          0    /     0        (same size) / (changed size)
+1.21.474.352 I slot print_timing: id  0 | task 0 | draft acceptance = 0.29771 (   39 accepted /   131 generated), mean len =  4.00
+1.21.474.824 I slot      release: id  0 | task 0 | stop processing: n_tokens = 3244, truncated = 0
+2.49.949.992 I srv    operator(): operator(): cleaning up before exit...
+mt_codec(12b) avg_bits/triple=7.3420 mag_bpw=2.4473 (+sign=3.4473)
+codec=MT12 tensors=417 tested=0 raw=13668475392 stored=10076652160 (linear 9347419520 + ev 729232640) bpw=3.041026 norms=5617664 resident_mib=9615.212
+mt_payload_max=665 min_length=5
+arena_mib=8936.857 packed_device_mib=8914.394 arena_slack_mib=22.463 pinned_mib=1827.381 stage_mib=47.490 dma_slots=4 use_zv=1 total_bpw=3.399224
+basin_est gpu_hot_mib=104.00 gpu_index_mib=117.91 gpu_meta_mib=7.68 gpu_total_mib=229.59 host_pinned_mib=3563.62 max_blocks=66048
+basin layers=13 host_bits=4 hot=8192 capacity=1056768 index=sphere4
+dflash ngl=6 device_features=1 draft_ctx=2304 draft_kv=q4_0
+dflash ngl=6 device_features=1 draft_ctx=2304 draft_kv=q4_0

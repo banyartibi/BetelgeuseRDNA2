@@ -1,0 +1,490 @@
+{
+  "cases": {
+    "gpu_c1024_ov1": {
+      "ok": true,
+      "error": null,
+      "load_s": 48.665918271999544,
+      "args": [
+        "-c",
+        "2048",
+        "-ngl",
+        "40",
+        "--cpu-moe",
+        "--moe-cache-mib",
+        "1024",
+        "-b",
+        "512",
+        "-ub",
+        "512"
+      ],
+      "texts": [
+        " Paris. It is the largest",
+        " Paris. It is the largest",
+        " Paris. It is",
+        " Tokyo. The capital",
+        " Tokyo. The capital",
+        " Rome. The capital"
+      ],
+      "tokens": [
+        [
+          13125,
+          1046,
+          3339,
+          1460,
+          1327,
+          24996
+        ],
+        [
+          13125,
+          1046,
+          3339,
+          1460,
+          1327,
+          24996
+        ],
+        [
+          13125,
+          1046,
+          3339,
+          1460
+        ],
+        [
+          57907,
+          1046,
+          1879,
+          9056
+        ],
+        [
+          57907,
+          1046,
+          1879,
+          9056
+        ],
+        [
+          32709,
+          1046,
+          1879,
+          9056
+        ]
+      ],
+      "timings": [
+        {
+          "cache_n": 0,
+          "prompt_n": 6,
+          "prompt_ms": 10684.083,
+          "prompt_per_token_ms": 1780.6805000000002,
+          "prompt_per_second": 0.5615830577130485,
+          "predicted_n": 6,
+          "predicted_ms": 5944.923,
+          "predicted_per_token_ms": 1188.9846,
+          "predicted_per_second": 0.8410537865671263
+        },
+        {
+          "cache_n": 0,
+          "prompt_n": 6,
+          "prompt_ms": 8325.028,
+          "prompt_per_token_ms": 1387.5046666666667,
+          "prompt_per_second": 0.7207182966832063,
+          "predicted_n": 6,
+          "predicted_ms": 5173.702,
+          "predicted_per_token_ms": 1034.7404000000001,
+          "predicted_per_second": 0.9664259750561589
+        },
+        {
+          "cache_n": 2,
+          "prompt_n": 4,
+          "prompt_ms": 4146.776,
+          "prompt_per_token_ms": 1036.694,
+          "prompt_per_second": 0.9646047917707636,
+          "predicted_n": 4,
+          "predicted_ms": 3843.949,
+          "predicted_per_token_ms": 1281.3163333333334,
+          "predicted_per_second": 0.7804473992761091
+        },
+        {
+          "cache_n": 2,
+          "prompt_n": 12,
+          "prompt_ms": 6264.126,
+          "prompt_per_token_ms": 522.0105,
+          "prompt_per_second": 1.9156702786629771,
+          "predicted_n": 4,
+          "predicted_ms": 2967.981,
+          "predicted_per_token_ms": 989.3270000000001,
+          "predicted_per_second": 1.0107881418378353
+        },
+        {
+          "cache_n": 0,
+          "prompt_n": 14,
+          "prompt_ms": 12090.473,
+          "prompt_per_token_ms": 863.6052142857143,
+          "prompt_per_second": 1.1579365009127434,
+          "predicted_n": 4,
+          "predicted_ms": 2611.811,
+          "predicted_per_token_ms": 870.6036666666668,
+          "predicted_per_second": 1.1486282889535269
+        },
+        {
+          "cache_n": 0,
+          "prompt_n": 21,
+          "prompt_ms": 14853.03,
+          "prompt_per_token_ms": 707.2871428571428,
+          "prompt_per_second": 1.4138529310181154,
+          "predicted_n": 4,
+          "predicted_ms": 2712.972,
+          "predicted_per_token_ms": 904.3240000000001,
+          "predicted_per_second": 1.1057983643030593
+        }
+      ]
+    },
+    "gpu_c1024_ov0": {
+      "ok": true,
+      "error": null,
+      "load_s": 51.02621586600071,
+      "args": [
+        "-c",
+        "2048",
+        "-ngl",
+        "40",
+        "--cpu-moe",
+        "--moe-cache-mib",
+        "1024",
+        "-b",
+        "512",
+        "-ub",
+        "512"
+      ],
+      "texts": [
+        " Paris. It is the largest",
+        " Rome. The capital"
+      ],
+      "tokens": [
+        [
+          13125,
+          1046,
+          3339,
+          1460,
+          1327,
+          24996
+        ],
+        [
+          32709,
+          1046,
+          1879,
+          9056
+        ]
+      ],
+      "timings": [
+        {
+          "cache_n": 0,
+          "prompt_n": 6,
+          "prompt_ms": 11347.195,
+          "prompt_per_token_ms": 1891.1991666666665,
+          "prompt_per_second": 0.5287650384081705,
+          "predicted_n": 6,
+          "predicted_ms": 5889.237,
+          "predicted_per_token_ms": 1177.8474,
+          "predicted_per_second": 0.8490064162810904
+        },
+        {
+          "cache_n": 0,
+          "prompt_n": 21,
+          "prompt_ms": 20539.62,
+          "prompt_per_token_ms": 978.0771428571428,
+          "prompt_per_second": 1.0224142413540271,
+          "predicted_n": 4,
+          "predicted_ms": 3290.493,
+          "predicted_per_token_ms": 1096.831,
+          "predicted_per_second": 0.9117174842797112
+        }
+      ]
+    },
+    "gpu_c512_ov1": {
+      "ok": true,
+      "error": null,
+      "load_s": 48.234670433001156,
+      "args": [
+        "-c",
+        "2048",
+        "-ngl",
+        "40",
+        "--cpu-moe",
+        "--moe-cache-mib",
+        "512",
+        "-b",
+        "512",
+        "-ub",
+        "512"
+      ],
+      "texts": [
+        " Paris. It is the largest"
+      ],
+      "tokens": [
+        [
+          13125,
+          1046,
+          3339,
+          1460,
+          1327,
+          24996
+        ]
+      ],
+      "timings": [
+        {
+          "cache_n": 0,
+          "prompt_n": 6,
+          "prompt_ms": 9944.212,
+          "prompt_per_token_ms": 1657.3686666666665,
+          "prompt_per_second": 0.6033660585675367,
+          "predicted_n": 6,
+          "predicted_ms": 6047.481,
+          "predicted_per_token_ms": 1209.4962,
+          "predicted_per_second": 0.8267905265018609
+        }
+      ]
+    },
+    "gpu_c1024_ub1": {
+      "ok": true,
+      "error": null,
+      "load_s": 48.482877337999525,
+      "args": [
+        "-c",
+        "2048",
+        "-ngl",
+        "40",
+        "--cpu-moe",
+        "--moe-cache-mib",
+        "1024",
+        "-b",
+        "2",
+        "-ub",
+        "1"
+      ],
+      "texts": [
+        " Paris. It is the largest",
+        " Rome. The capital"
+      ],
+      "tokens": [
+        [
+          13125,
+          1046,
+          3339,
+          1460,
+          1327,
+          24996
+        ],
+        [
+          32709,
+          1046,
+          1879,
+          9056
+        ]
+      ],
+      "timings": [
+        {
+          "cache_n": 0,
+          "prompt_n": 6,
+          "prompt_ms": 8758.277,
+          "prompt_per_token_ms": 1459.7128333333333,
+          "prompt_per_second": 0.6850662521863604,
+          "predicted_n": 6,
+          "predicted_ms": 5019.32,
+          "predicted_per_token_ms": 1003.8639999999999,
+          "predicted_per_second": 0.9961508730266251
+        },
+        {
+          "cache_n": 0,
+          "prompt_n": 21,
+          "prompt_ms": 21250.917,
+          "prompt_per_token_ms": 1011.9484285714286,
+          "prompt_per_second": 0.9881926506983204,
+          "predicted_n": 4,
+          "predicted_ms": 2490.715,
+          "predicted_per_token_ms": 830.2383333333333,
+          "predicted_per_second": 1.2044734142605638
+        }
+      ]
+    },
+    "gpu_c1024_nographs_nodes": {
+      "ok": true,
+      "error": null,
+      "load_s": 47.140505572999245,
+      "args": [
+        "-c",
+        "2048",
+        "-ngl",
+        "40",
+        "--cpu-moe",
+        "--moe-cache-mib",
+        "1024",
+        "-b",
+        "512",
+        "-ub",
+        "512"
+      ],
+      "texts": [
+        " Paris. It is"
+      ],
+      "tokens": [
+        [
+          13125,
+          1046,
+          3339,
+          1460
+        ]
+      ],
+      "timings": [
+        {
+          "cache_n": 0,
+          "prompt_n": 6,
+          "prompt_ms": 9997.666,
+          "prompt_per_token_ms": 1666.2776666666666,
+          "prompt_per_second": 0.6001400726929667,
+          "predicted_n": 4,
+          "predicted_ms": 3858.564,
+          "predicted_per_token_ms": 1286.1879999999999,
+          "predicted_per_second": 0.7774913154220067
+        }
+      ]
+    },
+    "cpu_ref_ngl0": {
+      "ok": true,
+      "error": null,
+      "load_s": 66.63352620799924,
+      "args": [
+        "-c",
+        "2048",
+        "-ngl",
+        "0",
+        "-b",
+        "512",
+        "-ub",
+        "512"
+      ],
+      "texts": [
+        " Paris. It is"
+      ],
+      "tokens": [
+        [
+          13125,
+          1046,
+          3339,
+          1460
+        ]
+      ],
+      "timings": [
+        {
+          "cache_n": 0,
+          "prompt_n": 6,
+          "prompt_ms": 31880.271,
+          "prompt_per_token_ms": 5313.3785,
+          "prompt_per_second": 0.18820417179013316,
+          "predicted_n": 4,
+          "predicted_ms": 20638.719,
+          "predicted_per_token_ms": 6879.573,
+          "predicted_per_second": 0.1453578586926834
+        }
+      ]
+    }
+  },
+  "comparisons": {
+    "repeated_req_same_proc": {
+      "a": "req0",
+      "b": "req1_repeat",
+      "text_a": " Paris. It is the largest",
+      "text_b": " Paris. It is the largest",
+      "tokens_equal": true,
+      "token_matches": "6/6",
+      "max_common_top_logprob_diff": 0.0,
+      "max_diff_pos": -1,
+      "max_diff_tid": -1
+    },
+    "multiturn_prefix_reuse_vs_fresh": {
+      "a": "turn2_cached",
+      "b": "turn2_fresh",
+      "text_a": " Tokyo. The capital",
+      "text_b": " Tokyo. The capital",
+      "tokens_equal": true,
+      "token_matches": "4/4",
+      "max_common_top_logprob_diff": 0.29311037063598633,
+      "max_diff_pos": 0,
+      "max_diff_tid": 92765
+    },
+    "ov1_vs_ov0_short": {
+      "a": "ov1",
+      "b": "ov0",
+      "text_a": " Paris. It is the largest",
+      "text_b": " Paris. It is the largest",
+      "tokens_equal": true,
+      "token_matches": "6/6",
+      "max_common_top_logprob_diff": 0.0,
+      "max_diff_pos": -1,
+      "max_diff_tid": -1
+    },
+    "ov1_vs_ov0_long_mmq": {
+      "a": "ov1",
+      "b": "ov0",
+      "text_a": " Rome. The capital",
+      "text_b": " Rome. The capital",
+      "tokens_equal": true,
+      "token_matches": "4/4",
+      "max_common_top_logprob_diff": 0.0,
+      "max_diff_pos": -1,
+      "max_diff_tid": -1
+    },
+    "c1024_vs_c512_eviction": {
+      "a": "c1024",
+      "b": "c512",
+      "text_a": " Paris. It is the largest",
+      "text_b": " Paris. It is the largest",
+      "tokens_equal": true,
+      "token_matches": "6/6",
+      "max_common_top_logprob_diff": 0.0,
+      "max_diff_pos": -1,
+      "max_diff_tid": -1
+    },
+    "ub512_vs_ub1_short": {
+      "a": "ub512",
+      "b": "ub1",
+      "text_a": " Paris. It is the largest",
+      "text_b": " Paris. It is the largest",
+      "tokens_equal": true,
+      "token_matches": "6/6",
+      "max_common_top_logprob_diff": 0.14169073104858398,
+      "max_diff_pos": 4,
+      "max_diff_tid": 44342
+    },
+    "ub512_vs_ub1_long_mmq_vs_mmvq": {
+      "a": "ub512_mmq",
+      "b": "ub1_mmvq",
+      "text_a": " Rome. The capital",
+      "text_b": " Rome. The capital",
+      "tokens_equal": true,
+      "token_matches": "4/4",
+      "max_common_top_logprob_diff": 0.1196908950805664,
+      "max_diff_pos": 0,
+      "max_diff_tid": 3216
+    },
+    "graphs_vs_nographs": {
+      "a": "graphs",
+      "b": "nographs",
+      "text_a": " Paris. It is the largest",
+      "text_b": " Paris. It is",
+      "tokens_equal": false,
+      "token_matches": "4/6",
+      "max_common_top_logprob_diff": 0.0,
+      "max_diff_pos": -1,
+      "max_diff_tid": -1
+    },
+    "gpu_pager_vs_cpu_ngl0": {
+      "a": "gpu_c1024_ov1",
+      "b": "cpu_ref_ngl0",
+      "text_a": " Paris. It is the largest",
+      "text_b": " Paris. It is",
+      "tokens_equal": false,
+      "token_matches": "4/6",
+      "max_common_top_logprob_diff": 0.15128278732299805,
+      "max_diff_pos": 0,
+      "max_diff_tid": 2128
+    }
+  }
+}

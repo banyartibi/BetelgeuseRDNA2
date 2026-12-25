@@ -677,6 +677,7 @@ struct common_params {
     int32_t glimmer_basin          = 0;   // --glimmer-basin 4|8 (0 = auto)
     int32_t glimmer_ngram          = -1;  // --glimmer-ngram / --no-glimmer-ngram (-1 = unset)
     int32_t glimmer_trace          = -1;  // --glimmer-trace / --no-glimmer-trace (-1 = unset)
+    std::string glimmer_mmproj_mode;      // --glimmer-mmproj-mode: "" (legacy) | "cpu" | "gpu" | "dynamic" | "auto"
     bool    bel_env_resolved       = false;
 
     size_t moe_cache_size      = 0;    // GPU cache size in bytes for the MoE experts kept in the CPU, split among the GPUs like the layers

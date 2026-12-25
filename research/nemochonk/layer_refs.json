@@ -1,0 +1,76 @@
+{
+  "devices": {
+    "cpu": {
+      "router_topk_exact": true,
+      "router_topk": [
+        508,
+        283,
+        32,
+        238,
+        384,
+        334,
+        111,
+        473,
+        234,
+        25
+      ],
+      "router_logits_nmse": 2.905109292987931e-06,
+      "router_probs_max_abs": 0.00044889266943792805,
+      "latent_down_nmse": 2.8586537205958615e-06,
+      "latent_up_nmse": 5.138850732186385e-06,
+      "shared_expert_nmse": 5.0695574089643404e-06,
+      "mxfp4_exp0_nmse": 5.3636013843765475e-05,
+      "mxfp4_exp511_nmse": 5.750415376574283e-05,
+      "gdp_chunk_vs_ref_nmse": 1.1672904522497601e-14,
+      "gdp_step_vs_ref_nmse": 1.1672904522497601e-14,
+      "gdp_chunk_vs_step_nmse": 0.0,
+      "gdp_state_vs_ref_nmse": 6.296901044249265e-15,
+      "indexer_scores_finite_nmse": 6.342793454592909e-15,
+      "indexer_causal_violations": 0,
+      "indexer_top2048_recall_min": 1.0
+    },
+    "cuda": {
+      "router_topk_exact": true,
+      "router_topk": [
+        508,
+        283,
+        32,
+        238,
+        384,
+        334,
+        111,
+        473,
+        234,
+        25
+      ],
+      "router_logits_nmse": 1.0111223886973544e-14,
+      "router_probs_max_abs": 7.308139726713847e-08,
+      "latent_down_nmse": 1.0371584226758035e-14,
+      "latent_up_nmse": 2.592104388898714e-14,
+      "shared_expert_nmse": 2.8398417351245633e-11,
+      "mxfp4_exp0_nmse": 5.5616497349805e-05,
+      "mxfp4_exp511_nmse": 4.949212133610448e-05,
+      "gdp_chunk_vs_ref_nmse": 1.568271108568612e-14,
+      "gdp_step_vs_ref_nmse": 1.568271108568612e-14,
+      "gdp_chunk_vs_step_nmse": 0.0,
+      "gdp_state_vs_ref_nmse": 8.815362067954687e-15,
+      "indexer_scores_finite_nmse": 6.0394233664723616e-15,
+      "indexer_causal_violations": 0,
+      "indexer_top2048_recall_min": 1.0
+    }
+  },
+  "ref_topk": [
+    508,
+    283,
+    32,
+    238,
+    384,
+    334,
+    111,
+    473,
+    234,
+    25
+  ],
+  "cpu_vs_cuda_mxfp4_exp0_nmse": 4.5231285240018204e-05,
+  "all_ok": true
+}

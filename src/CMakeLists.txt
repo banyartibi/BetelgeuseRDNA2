@@ -30,6 +30,7 @@ set(LLAMA_CORE_SOURCES
     llama-memory.cpp
     llama-memory-governor.cpp
     llama-moe-cache.cpp
+    llama-nemo-bf16win.cpp
     llama-memory-hybrid.cpp
     llama-memory-hybrid-iswa.cpp
     llama-memory-hybrid-idx.cpp
@@ -39,6 +40,7 @@ set(LLAMA_CORE_SOURCES
     moe_pager.cpp
     llama-model-saver.cpp
     llama-model.cpp
+    nemochonk-bf16win.cpp
     llama-quant.cpp
     llama-sampler.cpp
     llama-vocab.cpp

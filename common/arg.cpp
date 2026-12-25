@@ -2967,6 +2967,19 @@ common_params_context common_params_parser_init(common_params & params, llama_ex
         }
     ).set_section("muse glimmer").set_examples({LLAMA_EXAMPLE_SERVER, LLAMA_EXAMPLE_CLI}));
     add_opt(common_arg(
+        {"--glimmer-mmproj-mode"}, "MODE",
+        "image projector placement for Glimmer: cpu (host projector), gpu (permanently resident), "
+        "dynamic (temporary GPU residency with target/draft eviction around image encoding), auto (dynamic with CPU fallback). "
+        "Default: legacy mapping from --no-mmproj-offload. Legacy env: BEL_GLIMMER_MMPROJ_MODE",
+        [](common_params & params, const std::string & value) {
+            if (value != "cpu" && value != "gpu" && value != "dynamic" && value != "auto") {
+                throw std::invalid_argument("--glimmer-mmproj-mode must be one of: cpu, gpu, dynamic, auto");
+            }
+            params.glimmer_mmproj_mode = value;
+            params.mmproj_use_gpu = (value == "gpu");
+        }
+    ).set_section("muse glimmer").set_examples({LLAMA_EXAMPLE_SERVER, LLAMA_EXAMPLE_CLI}));
+    add_opt(common_arg(
         {"--glimmer-draft"}, "PATH",
         "path to a quantized DFlash-2 draft GGUF for Glimmer (mix.gguf, 43224.gguf, or 32223.gguf for agent). Legacy env: BEL_GLIMMER_DRAFT",
         [](common_params & params, const std::string & value) {

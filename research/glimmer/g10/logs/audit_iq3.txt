@@ -1,0 +1,71 @@
+== /home/zyxciss/Models/Muse-Glimmer-1.5-30B-IQ3_XXS.gguf size=11285113248
+  GGUF.version: 3
+  GGUF.tensor_count: 731
+  GGUF.kv_count: 39
+  general.architecture: 'muse-glimmer'
+  muse-glimmer.block_count: 52
+  muse-glimmer.embedding_length: 6656
+  muse-glimmer.feed_forward_length: 19968
+  muse-glimmer.attention.head_count: 32
+  muse-glimmer.attention.head_count_kv: 2
+  muse-glimmer.rope.freq_base: 500000.0
+  muse-glimmer.rope.freq_base_swa: 500000.0
+  muse-glimmer.attention.layer_norm_rms_epsilon: 9.999999747378752e-06
+  muse-glimmer.attention.key_length: 128
+  muse-glimmer.attention.value_length: 128
+  general.file_type: 14
+  muse-glimmer.final_logit_softcapping: 20.0
+  muse-glimmer.logit_scale: 0.1961161345243454
+  muse-glimmer.attention.sliding_window: 2048
+  muse-glimmer.attention.sliding_window_pattern: [True, True, True, False, True, True, True, False, True, True, True, False, True, True, True, False, True, True, True, False, True, True, True, False, True, True, True, False, True, True, True, False, True, True, True, False, True, True, True, False, True, True, True, False, True, True, True, False, True, True, True, False]
+  muse-glimmer.rope.dimension_count: 128
+  muse-glimmer.vocab_size: 202048
+  general.quantization_version: 2
+  tokenizer.ggml.model: 'gpt2'
+  tokenizer.ggml.pre: 'inkling2'
+  tokenizer.ggml.tokens: len=202048 type_array?
+  tokenizer.ggml.token_type: len=202048 type_array?
+  tokenizer.ggml.merges: len=439802 type_array?
+  tokenizer.ggml.bos_token_id: 200000
+  tokenizer.ggml.eos_token_id: 200001
+  tokenizer.ggml.padding_token_id: 200018
+  tokenizer.ggml.eot_token_id: 200008
+  tokenizer.ggml.add_bos_token: True
+  tokenizer.ggml.add_sep_token: False
+  tokenizer.ggml.add_eos_token: False
+  muse-glimmer.context_length: 1048576
+  tokenizer.chat_template: '{%- set tools = tools | default(none) -%}\n{%- set add_generation_prompt = add_generation_prompt | default(false) -%}\n{%- set reasoning_effort = reasoning_effort | default(\'xhigh\', true) -%}\n{%- set cutoff_date = cutoff_date | default(\'2026-02-28\') -%}\n{%- set current_date = current_date | default(strftime_now(\'%Y-%m-%d\') if strftime_now is defined else none) -%}\n{%- set reasoning_effort_map = {\'low\': 8, \'medium\': 32, \'high\': 256, \'xhigh\': 512} -%}\n{%- if not (reasoning_effor...
+  general.sampling.temp: 1.0
+  general.sampling.top_p: 0.949999988079071
+  general.sampling.top_k: 64
+  general.name: 'Muse Glimmer 1.5 30B INT4 (Q4_K)'
+  general.basename: 'Muse-Glimmer-1.5'
+  general.description: 'Muse Glimmer 1.5 30B text model. INT4 quantization-aware-trained weights stored losslessly as Q4_K.'
+  tensors=731
+  TYPE 0: tensors=313 elems=1404416 payload_bytes=5617664 bpw_payload=32.0000
+  TYPE 12: tensors=2 elems=2689662976 payload_bytes=1512935424 bpw_payload=4.5000
+  TYPE 18: tensors=312 elems=24986517504 payload_bytes=9565151232 bpw_payload=3.0625
+  TYPE 8: tensors=104 elems=177209344 payload_bytes=188284928 bpw_payload=8.5000
+  TOTAL elems=27854794240 payload=11271989248 eff_bpw_filepayload=3.2374 file_bpw=3.2411
+  first names: ['token_embd.weight', 'output.weight', 'output_norm.weight', 'blk.0.attn_q.weight', 'blk.0.attn_k.weight', 'blk.0.attn_v.weight', 'blk.0.attn_gate.weight', 'blk.0.attn_output.weight', 'blk.0.ffn_gate.weight', 'blk.0.ffn_up.weight']
+  sample shapes:
+    token_embd.weight shape=[np.uint64(6656), np.uint64(202048)] type=12 bytes=756467712 offset=13124000
+    output.weight shape=[np.uint64(6656), np.uint64(202048)] type=12 bytes=756467712 offset=769591712
+    output_norm.weight shape=[np.uint64(6656)] type=0 bytes=26624 offset=1526059424
+    blk.0.attn_q.weight shape=[np.uint64(6656), np.uint64(4096)] type=18 bytes=10436608 offset=1526086048
+    blk.0.attn_k.weight shape=[np.uint64(6656), np.uint64(256)] type=8 bytes=1810432 offset=1536522656
+    blk.0.attn_v.weight shape=[np.uint64(6656), np.uint64(256)] type=8 bytes=1810432 offset=1538333088
+    blk.0.attn_gate.weight shape=[np.uint64(6656), np.uint64(4096)] type=18 bytes=10436608 offset=1540143520
+    blk.0.attn_output.weight shape=[np.uint64(4096), np.uint64(6656)] type=18 bytes=10436608 offset=1550580128
+    blk.0.ffn_gate.weight shape=[np.uint64(6656), np.uint64(19968)] type=18 bytes=50878464 offset=1561016736
+    blk.0.ffn_up.weight shape=[np.uint64(6656), np.uint64(19968)] type=18 bytes=50878464 offset=1611895200
+    blk.0.ffn_down.weight shape=[np.uint64(19968), np.uint64(6656)] type=18 bytes=50878464 offset=1662773664
+    blk.0.attn_norm.weight shape=[np.uint64(6656)] type=0 bytes=26624 offset=1713652128
+    blk.0.ffn_norm.weight shape=[np.uint64(6656)] type=0 bytes=26624 offset=1713678752
+    blk.0.post_attention_norm.weight shape=[np.uint64(6656)] type=0 bytes=26624 offset=1713705376
+    blk.0.post_ffw_norm.weight shape=[np.uint64(6656)] type=0 bytes=26624 offset=1713732000
+  last names: ['blk.51.attn_output.weight', 'blk.51.ffn_gate.weight', 'blk.51.ffn_up.weight', 'blk.51.ffn_down.weight', 'blk.51.attn_norm.weight', 'blk.51.ffn_norm.weight', 'blk.51.post_attention_norm.weight', 'blk.51.post_ffw_norm.weight', 'blk.51.attn_q_norm.weight', 'blk.51.attn_k_norm.weight']
+  contains fc.weight: [] count=0
+  contains token_embd.weight: ['token_embd.weight'] count=1
+  contains output.weight: ['output.weight', 'blk.0.attn_output.weight', 'blk.1.attn_output.weight', 'blk.2.attn_output.weight', 'blk.3.attn_output.weight'] count=53
+  assistant/fc-like: []

@@ -1,0 +1,12 @@
+{
+  "a": "/home/zyxciss/fluxaeros-data/nemochonk-n01/logs/parity2/traces/ov1.nct1",
+  "b": "/home/zyxciss/fluxaeros-data/nemochonk-n01/logs/parity2/traces/c512.nct1",
+  "common_pos_layers": 84,
+  "exact_rank_match": 84,
+  "exact_rank_frac": 1.0,
+  "exact_set_match": 84,
+  "exact_set_frac": 1.0,
+  "mean_jaccard": 1.0,
+  "max_score_diff_on_exact_rank": 0.0,
+  "first_set_diff": null
+}

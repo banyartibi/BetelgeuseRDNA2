@@ -1,6 +1,7 @@
 #include "zip_verify.cuh"
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 #include <functional>
 #include <random>
 #include <vector>
@@ -21,6 +22,40 @@ static float time_ms(int reps, std::function<void()> fn) {
     return ms / reps;
 }
 
+static void check_layout() {
+    constexpr int kg = 78;
+    std::mt19937 rng(76);
+    std::normal_distribution<float> dist(0.f, 0.25f);
+    for (int batch : {2, 7, 8, 14, 16, 17, 31, 32, 47}) {
+        const int count = kg * batch * 8;
+        std::vector<float> input(count * 32);
+        for (size_t i = 32; i < input.size(); ++i) input[i] = dist(rng);
+        float * x;
+        activation * q;
+        CU(cudaMalloc(&x, input.size() * sizeof(float)));
+        CU(cudaMalloc(&q, count * sizeof(activation)));
+        CU(cudaMemcpy(x, input.data(), input.size() * sizeof(float), cudaMemcpyHostToDevice));
+        std::vector<activation> ref(count);
+        std::vector<uint8_t> packed(count * sizeof(activation));
+        quantize<<<batch * kg, 256>>>(x, q, int(input.size()));
+        CU(cudaMemcpy(ref.data(), q, packed.size(), cudaMemcpyDeviceToHost));
+        quantize_zip<<<batch * kg, 256>>>(x, q, kg, batch);
+        CU(cudaMemcpy(packed.data(), q, packed.size(), cudaMemcpyDeviceToHost));
+        for (int sb = 0; sb < kg * 8; ++sb) {
+            for (int t = 0; t < batch; ++t) {
+                const auto & a = ref[t * kg * 8 + sb];
+                const int i = sb * batch + t;
+                GGML_ASSERT(!memcmp(a.q, packed.data() + (2 * sb * batch + t) * 16, 16));
+                GGML_ASSERT(!memcmp(a.q + 4, packed.data() + ((2 * sb + 1) * batch + t) * 16, 16));
+                GGML_ASSERT(!memcmp(&a.ds, packed.data() + count * 32 + i * sizeof(half2), sizeof(half2)));
+            }
+        }
+        CU(cudaFree(x));
+        CU(cudaFree(q));
+    }
+    printf("ZipVerify activation layout matches GEMV\n");
+}
+
 int main(int argc, char ** argv) {
     if (argc != 2) {
         fprintf(stderr, "usage: test_zipverify3 target.gguf\n");
@@ -29,6 +64,7 @@ int main(int argc, char ** argv) {
     auto * model = open_model(argv[1], false, false);
     init_mt_codec();
     init_zip_verify();
+    check_layout();
     int b1 = 0, b2 = 0, b4 = 0;
     CU(cudaOccupancyMaxActiveBlocksPerMultiprocessor(&b1, zip_verify_k<16, 4, 1>, 128, 0));
     CU(cudaOccupancyMaxActiveBlocksPerMultiprocessor(&b2, zip_verify_k<16, 2, 2>, 64, 0));
@@ -57,7 +93,7 @@ int main(int argc, char ** argv) {
         CU(cudaMemcpy(packed, scratch, pbytes, cudaMemcpyDeviceToDevice));
         CU(cudaFree(raw)); CU(cudaFree(scratch)); CU(cudaFree(cursor));
 
-        uint4 * panel; half2 * meta; float * parts, * sparts, * y_ref, * y_new, * x_dev; activation * q_dev;
+        uint4 * panel; half2 * meta; float * parts, * sparts, * y_ref, * y_new, * x_dev; activation * q_dev, * q_zip;
         CU(cudaMalloc(&panel, size_t(std::min(test_rows, chunk_rows)) * kg * 128));
         CU(cudaMalloc(&meta, size_t(std::min(test_rows, chunk_rows)) * kg * sizeof(half2)));
         CU(cudaMalloc(&parts, size_t(std::min(test_rows, chunk_rows)) * kg * 16 * sizeof(float)));
@@ -65,6 +101,7 @@ int main(int argc, char ** argv) {
         CU(cudaMalloc(&y_ref, size_t(16) * test_rows * sizeof(float)));
         CU(cudaMalloc(&y_new, size_t(16) * test_rows * sizeof(float)));
         CU(cudaMalloc(&x_dev, size_t(16) * k * sizeof(float)));
+        CU(cudaMalloc(&q_zip, size_t(16) * kg * 8 * sizeof(activation)));
         CU(cudaMalloc(&q_dev, size_t(16) * kg * 8 * sizeof(activation)));
         std::mt19937 rng(42); std::normal_distribution<float> dist(0.f, 0.25f);
         std::vector<float> xh(size_t(16) * k); for (float & v : xh) v = dist(rng);
@@ -73,6 +110,7 @@ int main(int argc, char ** argv) {
 
         for (int batch : { 6, 8, 11, 16 }) {
             quantize<<<batch * kg, 256>>>(x_dev, q_dev, batch * k);
+            quantize_zip<<<batch * kg, 256>>>(x_dev, q_zip, kg, batch);
             auto run_ref = [&]() {
                 for (int r0 = 0; r0 < test_rows; r0 += chunk_rows) {
                     int nr = std::min(chunk_rows, test_rows - r0);
@@ -81,14 +119,14 @@ int main(int argc, char ** argv) {
                     finish_mm<<<dim3((nr + 127) / 128, batch), 128>>>(parts, y_ref + r0, nr, kg, test_rows);
                 }
             };
-            auto w4s1 = [&]() { if (batch <= 8) launch_zv<8, 4, 1>(packed, q_dev, nullptr, y_new, test_rows, k, batch, test_rows, 0); else launch_zv<16, 4, 1>(packed, q_dev, nullptr, y_new, test_rows, k, batch, test_rows, 0); };
-            auto w4s2 = [&]() { if (batch <= 8) launch_zv<8, 4, 2>(packed, q_dev, sparts, y_new, test_rows, k, batch, test_rows, 0); else launch_zv<16, 4, 2>(packed, q_dev, sparts, y_new, test_rows, k, batch, test_rows, 0); };
-            auto w4s4 = [&]() { if (batch <= 8) launch_zv<8, 4, 4>(packed, q_dev, sparts, y_new, test_rows, k, batch, test_rows, 0); else launch_zv<16, 4, 4>(packed, q_dev, sparts, y_new, test_rows, k, batch, test_rows, 0); };
-            auto w2s2 = [&]() { if (batch <= 8) launch_zv<8, 2, 2>(packed, q_dev, sparts, y_new, test_rows, k, batch, test_rows, 0); else launch_zv<16, 2, 2>(packed, q_dev, sparts, y_new, test_rows, k, batch, test_rows, 0); };
-            auto w2s4 = [&]() { if (batch <= 8) launch_zv<8, 2, 4>(packed, q_dev, sparts, y_new, test_rows, k, batch, test_rows, 0); else launch_zv<16, 2, 4>(packed, q_dev, sparts, y_new, test_rows, k, batch, test_rows, 0); };
+            auto w4s1 = [&]() { if (batch <= 8) launch_zv<8, 4, 1>(packed, q_zip, nullptr, y_new, test_rows, k, batch, test_rows, 0); else launch_zv<16, 4, 1>(packed, q_zip, nullptr, y_new, test_rows, k, batch, test_rows, 0); };
+            auto w4s2 = [&]() { if (batch <= 8) launch_zv<8, 4, 2>(packed, q_zip, sparts, y_new, test_rows, k, batch, test_rows, 0); else launch_zv<16, 4, 2>(packed, q_zip, sparts, y_new, test_rows, k, batch, test_rows, 0); };
+            auto w4s4 = [&]() { if (batch <= 8) launch_zv<8, 4, 4>(packed, q_zip, sparts, y_new, test_rows, k, batch, test_rows, 0); else launch_zv<16, 4, 4>(packed, q_zip, sparts, y_new, test_rows, k, batch, test_rows, 0); };
+            auto w2s2 = [&]() { if (batch <= 8) launch_zv<8, 2, 2>(packed, q_zip, sparts, y_new, test_rows, k, batch, test_rows, 0); else launch_zv<16, 2, 2>(packed, q_zip, sparts, y_new, test_rows, k, batch, test_rows, 0); };
+            auto w2s4 = [&]() { if (batch <= 8) launch_zv<8, 2, 4>(packed, q_zip, sparts, y_new, test_rows, k, batch, test_rows, 0); else launch_zv<16, 2, 4>(packed, q_zip, sparts, y_new, test_rows, k, batch, test_rows, 0); };
             auto run_b1 = [&]() { gemv_mt(packed, q_dev, y_ref, parts, test_rows, k, 0); };
             run_ref();
-            zip_verify(packed, q_dev, sparts, y_new, test_rows, k, batch, test_rows, 0);
+            zip_verify(packed, q_zip, sparts, y_new, test_rows, k, batch, test_rows, 0);
             std::vector<float> hr(size_t(batch) * test_rows), hn(size_t(batch) * test_rows);
             CU(cudaMemcpy(hr.data(), y_ref, hr.size() * 4, cudaMemcpyDeviceToHost));
             CU(cudaMemcpy(hn.data(), y_new, hn.size() * 4, cudaMemcpyDeviceToHost));
@@ -98,6 +136,9 @@ int main(int argc, char ** argv) {
                 maxd = std::max(maxd, std::abs(double(hr[i]) - double(hn[i])));
             }
             GGML_ASSERT(maxd <= 1e-5);
+            zip_verify(packed, q_zip, sparts, y_new, test_rows, k, batch, test_rows, 0, true);
+            CU(cudaMemcpy(hn.data(), y_new, hn.size() * sizeof(float), cudaMemcpyDeviceToHost));
+            GGML_ASSERT(hr == hn);
             float t_ref = time_ms(20, run_ref) * 1000.f;
             float t_b1 = time_ms(20, run_b1) * 1000.f;
             float t1 = time_ms(20, w4s1) * 1000.f;
@@ -110,7 +151,7 @@ int main(int argc, char ** argv) {
                    nm, batch, t_ref, t_b1, t1, t2, t3, t4, t5, best, (pbytes / 1e9) / (best / 1e6), t_ref / best, maxd);
         }
         CU(cudaFree(packed)); CU(cudaFree(panel)); CU(cudaFree(meta)); CU(cudaFree(parts)); CU(cudaFree(sparts));
-        CU(cudaFree(y_ref)); CU(cudaFree(y_new)); CU(cudaFree(x_dev)); CU(cudaFree(q_dev));
+        CU(cudaFree(y_ref)); CU(cudaFree(y_new)); CU(cudaFree(x_dev)); CU(cudaFree(q_dev)); CU(cudaFree(q_zip));
     }
     llama_model_free(model); llama_backend_free();
 }

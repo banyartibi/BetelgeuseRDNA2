@@ -1,7 +1,6 @@
 #pragma once
 // Fused MT12/MT11 decode + SM86 mma.sync.m16n8k32.s8 verification kernel (ZipVerify).
-// Eliminates global w_data panel write/read, split-K ws.parts write/read, and finish_mm launch.
-// Preserves exact G32 activation scaling, sub-block order, and natural ordered group accumulation.
+// The fused path uses G32 activation scaling and split-K reduction. Its addition order differs from GEMV.
 
 #include "../g03/verify.cuh"
 #include <type_traits>
@@ -10,11 +9,29 @@ namespace g04 {
 using namespace g02e;
 using namespace g03;
 
-template<int COLS, int WARPS = 4, int SPLITS = 1>
+// Store the two 16-byte MMA operands across tokens, followed by the G32 scale/sum pairs.
+static_assert(sizeof(activation) == 32 + sizeof(half2));
+__global__ void quantize_zip(const float * x, activation * out, int kg, int batch) {
+    const int i = blockIdx.x * blockDim.x + threadIdx.x;
+    const int t = blockIdx.x / kg;
+    const int sb = (blockIdx.x % kg) * 8 + threadIdx.x / 32;
+    float a = x[i], vmax = fabsf(a);
+    for (int s = 16; s; s >>= 1) vmax = fmaxf(vmax, __shfl_xor_sync(~0u, vmax, s));
+    float d = vmax / 127.f;
+    int q = vmax == 0 ? 0 : (int)roundf(a / d);
+    reinterpret_cast<int8_t *>(out)[(sb * 2 + ((i >> 4) & 1)) * batch * 16 + t * 16 + (i & 15)] = q;
+    int sum = __reduce_add_sync(~0u, q);
+    if ((i & 31) == 0) {
+        reinterpret_cast<half2 *>(out)[kg * 64 * batch + sb * batch + t] = __floats2half2_rn(d, d * sum);
+    }
+}
+
+template<int COLS, int WARPS = 4, int SPLITS = 1, bool ORDERED = false>
 __global__ void __launch_bounds__(WARPS * 32)
 zip_verify_k(const u32 * __restrict__ packed, const activation * __restrict__ x,
              float * __restrict__ y, float * __restrict__ parts,
              int kg, int total_row_tiles, int batch, int stride) {
+    static_assert(!ORDERED || SPLITS == 1);
     __shared__ __align__(16) u32 lut[MT::slots];
     __shared__ __align__(16) u32 scratch[WARPS][MT::scr_words];
     __shared__ __align__(16) uint4 s_q[WARPS][32];
@@ -112,29 +129,38 @@ zip_verify_k(const u32 * __restrict__ packed, const activation * __restrict__ x,
         float partial[2][NT][4] = {};
         u32 qp[4][4] = {};
 
-        auto flush_sb = [&](int s, int sb) {
-            s_q[warp][lane] = make_uint4(qp[s][0], qp[s][1], qp[s][2], qp[s][3]);
+        // Ordered verification delays the even subblocks to recover GEMV order 0,1,...,7.
+        uint4 even[4];
+        auto block_q = [&](int s) { return make_uint4(qp[s][0], qp[s][1], qp[s][2], qp[s][3]); };
+        auto flush_sb = [&](uint4 q, int sb) {
+            s_q[warp][lane] = q;
             __syncwarp();
             u32 v0, u0, v1, u1;
             ldmatrix_x4(v0, u0, v1, u1, &s_q[warp][lane]);
 #pragma unroll
             for (int j = 0; j < NT; ++j) {
-                auto act = [&](int n) -> const activation & { return x[(min(col0 + 8 * j + n, batch - 1) * kg + g) * 8 + sb]; };
-                int b0 = act(r).q[c];
-                int b1 = act(r).q[4 + c];
+                const int * codes = reinterpret_cast<const int *>(x) + (g * 8 + sb) * batch * 8;
+                const int off = 4 * min(col0 + j * 8 + r, batch - 1) + c;
+                int b0 = codes[off];
+                int b1 = codes[off + 4 * batch];
+                const half2 * ds = reinterpret_cast<const half2 *>(x) + kg * 64 * batch + (g * 8 + sb) * batch;
                 int d0[4] = {}, d1[4] = {};
                 mma_s8(d0, v0 & mask, u0 & mask, (v0 >> 4) & mask, (u0 >> 4) & mask, b0, b1);
                 mma_s8(d1, v1 & mask, u1 & mask, (v1 >> 4) & mask, (u1 >> 4) & mask, b0, b1);
-                float2 ds0 = __half22float2(act(2 * c).ds);
-                float2 ds1 = __half22float2(act(2 * c + 1).ds);
-                partial[0][j][0] += ds0.x * d0[0] + mo0.y * ds0.y;
-                partial[0][j][1] += ds1.x * d0[1] + mo0.y * ds1.y;
-                partial[0][j][2] += ds0.x * d0[2] + mo1.y * ds0.y;
-                partial[0][j][3] += ds1.x * d0[3] + mo1.y * ds1.y;
-                partial[1][j][0] += ds0.x * d1[0] + mo2.y * ds0.y;
-                partial[1][j][1] += ds1.x * d1[1] + mo2.y * ds1.y;
-                partial[1][j][2] += ds0.x * d1[2] + mo3.y * ds0.y;
-                partial[1][j][3] += ds1.x * d1[3] + mo3.y * ds1.y;
+                float2 ds0 = __half22float2(ds[min(col0 + j * 8 + 2 * c, batch - 1)]);
+                float2 ds1 = __half22float2(ds[min(col0 + j * 8 + 2 * c + 1, batch - 1)]);
+                auto term = [](float2 ds, int dot, float offset) {
+                    if constexpr (ORDERED) return __fmaf_rn(offset, ds.y, __fmul_rn(ds.x, float(dot)));
+                    return ds.x * dot + offset * ds.y;
+                };
+                partial[0][j][0] += term(ds0, d0[0], mo0.y);
+                partial[0][j][1] += term(ds1, d0[1], mo0.y);
+                partial[0][j][2] += term(ds0, d0[2], mo1.y);
+                partial[0][j][3] += term(ds1, d0[3], mo1.y);
+                partial[1][j][0] += term(ds0, d1[0], mo2.y);
+                partial[1][j][1] += term(ds1, d1[1], mo2.y);
+                partial[1][j][2] += term(ds0, d1[2], mo3.y);
+                partial[1][j][3] += term(ds1, d1[3], mo3.y);
             }
             __syncwarp();
         };
@@ -163,7 +189,10 @@ zip_verify_k(const u32 * __restrict__ packed, const activation * __restrict__ x,
                 }
                 if (half == 0 && j == 7) {
 #pragma unroll
-                    for (int s = 0; s < 4; ++s) flush_sb(s, 2 * s);
+                    for (int s = 0; s < 4; ++s) {
+                        if constexpr (ORDERED) even[s] = block_q(s);
+                        else flush_sb(block_q(s), 2 * s);
+                    }
                 }
             }
         }
@@ -180,7 +209,8 @@ zip_verify_k(const u32 * __restrict__ packed, const activation * __restrict__ x,
             int sb1 = 2 * s + 1;
             u32 q = ((wf ^ (0x07070707u + ((sw[sb1] >> 7) & 0x01010101u))) + bias) & 0x0f0f0f0fu;
             push_q(s, 7, q);
-            flush_sb(s, sb1);
+            if constexpr (ORDERED) flush_sb(even[s], 2 * s);
+            flush_sb(block_q(s), sb1);
         }
 #pragma unroll
         for (int j = 0; j < NT; ++j) {
@@ -222,13 +252,13 @@ __global__ void reduce_splits(const float * __restrict__ parts, float * __restri
     dst[size_t(t) * stride + row] = acc;
 }
 
-template<int COLS, int WARPS, int SPLITS>
+template<int COLS, int WARPS, int SPLITS, bool ORDERED = false>
 static void launch_zv(const u32 * packed, const activation * q, float * parts, float * y,
                       int rows, int k, int batch, int stride, cudaStream_t stream) {
     const int kg = k / 256;
     const int total_tiles = rows / 32;
     dim3 grid((total_tiles + WARPS - 1) / WARPS, (batch + COLS - 1) / COLS, SPLITS);
-    zip_verify_k<COLS, WARPS, SPLITS><<<grid, WARPS * 32, 0, stream>>>(
+    zip_verify_k<COLS, WARPS, SPLITS, ORDERED><<<grid, WARPS * 32, 0, stream>>>(
         packed, q, y, parts, kg, total_tiles, batch, SPLITS > 1 ? rows : stride);
     if constexpr (SPLITS > 1) {
         reduce_splits<<<dim3((rows + 127) / 128, batch), 128, 0, stream>>>(parts, y, rows, SPLITS, stride);
@@ -240,6 +270,8 @@ static void init_zip_verify() {
     static bool done = false;
     if (done) return;
     done = true;
+    CU(cudaFuncSetAttribute(zip_verify_k<8,  4, 1, true>, cudaFuncAttributePreferredSharedMemoryCarveout, 100));
+    CU(cudaFuncSetAttribute(zip_verify_k<16, 4, 1, true>, cudaFuncAttributePreferredSharedMemoryCarveout, 100));
     CU(cudaFuncSetAttribute(zip_verify_k<8,  4, 1>, cudaFuncAttributePreferredSharedMemoryCarveout, 100));
     CU(cudaFuncSetAttribute(zip_verify_k<16, 4, 1>, cudaFuncAttributePreferredSharedMemoryCarveout, 100));
     CU(cudaFuncSetAttribute(zip_verify_k<8,  2, 4>, cudaFuncAttributePreferredSharedMemoryCarveout, 100));
@@ -268,21 +300,26 @@ static void quantize_verify(const float * x, activation * q, int batch, int kg, 
         quantize_zv<C><<<batch * kg, 256, 0, stream>>>(x, reinterpret_cast<zv_acts<C> *>(q), batch, kg);
     });
 #else
-    quantize<<<batch * kg, 256, 0, stream>>>(x, q, batch * kg * 256);
+    quantize_zip<<<batch * kg, 256, 0, stream>>>(x, q, kg, batch);
 #endif
 }
 
 // Scratch parts only needs 16 * 4 * 6656 * 4 B = 1.63 MiB (vs G03's 28.64 MiB!).
 static void zip_verify(const u32 * packed, const activation * q, float * parts, float * y,
-                       int rows, int k, int batch, int stride, cudaStream_t stream) {
+                       int rows, int k, int batch, int stride, cudaStream_t stream, bool ordered = false) {
 #if GLIMMER_HIP
     // RDNA: per-row dot products, no fragment transpose (see zip_verify_rdna.cuh).
+    GGML_UNUSED(ordered); // SM86 diagnostic
     zip_verify_rdna(packed, q, parts, y, rows, k, batch, stride, stream);
 #else
     init_zip_verify();
     const bool use8 = batch <= 8;
-    if (rows <= 19968 && parts) {
+    if (ordered) {
+        if (use8) launch_zv<8, 4, 1, true>(packed, q, nullptr, y, rows, k, batch, stride, stream);
+        else launch_zv<16, 4, 1, true>(packed, q, nullptr, y, rows, k, batch, stride, stream);
+    } else if (rows <= 19968 && parts) {
         if (use8) launch_zv<8, 4, 4>(packed, q, parts, y, rows, k, batch, stride, stream);
+        else if (rows >= 19968) launch_zv<16, 4, 1>(packed, q, nullptr, y, rows, k, batch, stride, stream);
         else launch_zv<16, 4, 4>(packed, q, parts, y, rows, k, batch, stride, stream);
     } else {
         if (use8) launch_zv<8, 4, 1>(packed, q, nullptr, y, rows, k, batch, stride, stream);

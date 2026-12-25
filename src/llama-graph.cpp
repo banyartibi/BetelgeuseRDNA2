@@ -1842,6 +1842,7 @@ llm_graph_context::llm_graph_context(const llm_graph_params & params) :
     mctx             (params.mctx),
     cross            (params.cross),
     moe_cache        (params.moe_cache),
+    nemo_bf16win     (params.nemo_bf16win),
     prefill_stage_map(params.prefill_stage_map),
     hdmd             (model.hdmd.rot.empty() ? nullptr : &model.hdmd),
     layer_inp_dev    (params.layer_inp_dev),
@@ -1958,7 +1959,9 @@ ggml_tensor * llm_graph_context::build_lora_mm(
     ggml_tensor * cur_mm = build_hadamard_input(w, cur);
     ggml_tensor * res;
     // A CPU draft shares the mapped output head, not the target CUDA callback.
-    if (w->type == GGML_TYPE_FQ4_G256 && w->extra && w->op_params[0] == 0x47303243 &&
+    if (((w->type == GGML_TYPE_FQ4_G256 && w->op_params[0] == 0x47303243) ||
+         (w->type == GGML_TYPE_IQ3_XXS && w->op_params[0] == 0x47313049)) &&
+            w->extra &&
             !(model.arch == LLM_ARCH_DFLASH && model.n_gpu_layers() == 0)) {
         GGML_ASSERT(ggml_is_matrix(cur_mm) && cur_mm->type == GGML_TYPE_F32 && cur_mm->ne[0] == w->ne[0]);
         ggml_tensor * input = ggml_is_contiguous(cur_mm) ? cur_mm : ggml_cont(ctx0, cur_mm);
@@ -2271,6 +2274,13 @@ llm_graph_qkv llm_graph_context::build_qkv(
 }
 
 
+static ggml_tensor * build_relu_clamp(ggml_context * ctx, ggml_tensor * x, float limit) {
+    if (limit > 0) {
+        x = ggml_scale(ctx, ggml_tanh(ctx, ggml_scale(ctx, x, 1.0f/limit)), limit);
+    }
+    return ggml_relu(ctx, x);
+}
+
 ggml_tensor * llm_graph_context::build_ffn(
          ggml_tensor * cur,
          ggml_tensor * up,
@@ -2384,7 +2394,7 @@ ggml_tensor * llm_graph_context::build_ffn(
             } break;
         case LLM_FFN_RELU_SQR:
             {
-                cur = ggml_relu(ctx0, cur);
+                cur = build_relu_clamp(ctx0, cur, hparams.relu_clamp);
                 cb(cur, "ffn_relu", il);
 
                 cur = ggml_sqr(ctx0, cur);
@@ -2469,7 +2479,8 @@ ggml_tensor * llm_graph_context::build_moe_ffn(
          ggml_tensor * lookahead_in,
          ggml_tensor * slot_ids_in,
          ggml_tensor * weights_in,
-         ggml_tensor * shared_overlap_in) const {
+         ggml_tensor * shared_overlap_in,
+        const std::function<ggml_tensor *()> & build_overlap) const {
     return build_moe_ffn(
         cur,
         gate_inp,  /* gate_inp_b  */ nullptr,
@@ -2493,7 +2504,8 @@ ggml_tensor * llm_graph_context::build_moe_ffn(
         lookahead_in,
         slot_ids_in,
         weights_in,
-        shared_overlap_in
+        shared_overlap_in,
+        build_overlap
     );
 }
 
@@ -2524,7 +2536,8 @@ ggml_tensor * llm_graph_context::build_moe_ffn(
          ggml_tensor * lookahead_in,
          ggml_tensor * slot_ids_in,
          ggml_tensor * weights_in,
-         ggml_tensor * shared_overlap_in) const {
+         ggml_tensor * shared_overlap_in,
+        const std::function<ggml_tensor *()> & build_overlap) const {
     const llm_arch arch = model.arch;
     const int64_t n_embd   = cur->ne[0];
     const int64_t n_tokens = cur->ne[1];
@@ -2575,7 +2588,7 @@ ggml_tensor * llm_graph_context::build_moe_ffn(
     // leave probs unbiased as it's later used to get expert weights
     ggml_tensor * selection_probs = probs;
     if (exp_probs_b != nullptr) {
-        selection_probs = ggml_add(ctx0, probs, exp_probs_b);
+        selection_probs = ggml_add(ctx0, hparams.router_bias_on_logits ? logits : probs, exp_probs_b);
         cb(selection_probs, "ffn_moe_probs_biased", il);
     }
 
@@ -2791,6 +2804,10 @@ ggml_tensor * llm_graph_context::build_moe_ffn(
     const llama_moe_cache_lookup cache = moe_cache == nullptr ? llama_moe_cache_lookup{} :
         moe_cache->build_lookup(*this, { il, up_exps, gate_exps, down_exps, gate_up_exps, weight_before_ffn, cur }, selected_experts);
 
+    // Build stateful mixer nodes only after the exact demand lookup starts its split.
+    if (build_overlap) {
+        shared_overlap_in = build_overlap();
+    }
     cur = ggml_reshape_3d(ctx0, cur, n_embd, 1, n_tokens);
 
     {
@@ -2982,7 +2999,7 @@ ggml_tensor * llm_graph_context::build_moe_ffn(
                     // TODO: add support for gated squared relu
                     GGML_ABORT("fatal error: gated squared relu not implemented");
                 } else {
-                    cur = ggml_relu(ctx0, cur);
+                    cur = build_relu_clamp(ctx0, cur, hparams.relu_clamp);
                     cur = ggml_sqr(ctx0, cur);
                     cb(cur, "ffn_moe_relu_sqr", il);
                 } break;
@@ -3814,7 +3831,8 @@ ggml_tensor * llm_graph_context::build_attn(
         ggml_tensor * sinks,
         ggml_tensor * v_mla, // TODO: remove
             float     kq_scale,
-            int       il) const {
+            int       il,
+        ggml_tensor * mask) const {
     GGML_ASSERT(v_mla == nullptr);
 
     if (inp->self_k_rot[il]) {
@@ -3859,7 +3877,7 @@ ggml_tensor * llm_graph_context::build_attn(
         v = mctx_cur->get_v(ctx0, il);
     }
 
-    const auto & kq_mask = inp->self_attn_mask.raw;
+    auto * kq_mask = mask ? mask : inp->self_attn_mask.raw;
     const auto & kv_rows = inp->self_attn_mask.rows;
 
     ggml_tensor * cur = build_attn_mha(q, k, v, kq_mask, kv_rows, kq_b, nullptr, sinks, v_mla, 0, kq_scale, il,

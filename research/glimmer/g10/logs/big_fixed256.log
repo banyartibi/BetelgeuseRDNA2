@@ -1,0 +1,374 @@
+0.00.001.586 I bel config: ctx=1056768 kv=f16/f16 placement=host host_mib=0 hot_mib=0 expert_cache_mib=0 prefill_min=512 prefill_ubatch=0 graph_min_free_mib=256 verify=sequential
+0.00.001.656 I srv  llama_server: initializing ...
+0.00.165.259 I cmn  common_param: common_params_print_info: verbosity = 3 (adjust with the `-lv N` CLI arg)
+0.00.165.394 W srv  server_setup: security: no API key is set and CORS allows all origins (see https://github.com/ggml-org/llama.cpp/pull/25655)
+0.00.431.767 W llama_model_loader: unknown type fq4_g256
+0.00.563.499 W load: setting token '<|message|>' (200023) attribute to USER_DEFINED (16), old attributes: 8
+0.00.566.407 W load: setting token '<|start|>' (200022) attribute to USER_DEFINED (16), old attributes: 8
+0.00.584.225 W llama_model_loader: tensor overrides to CPU are used with mmap enabled - consider using --load-mode none for better performance
+0.10.855.735 W llama_context: n_ctx_seq (1056768) > n_ctx_train (1048576) -- possible training context overflow
+0.11.175.396 W load: setting token '<|message|>' (200023) attribute to USER_DEFINED (16), old attributes: 8
+0.11.178.339 W load: setting token '<|start|>' (200022) attribute to USER_DEFINED (16), old attributes: 8
+glimmer: MT12 mode=da2 context=1056768 batch=256 basin=4 DMA=4 ZipVerify=1 draft=43224.gguf ngram=0 trace=0
+0.13.692.038 I srv  init_glimmer: Glimmer: images enabled, projector on the CPU (dynamic GPU on demand)
+0.13.701.364 I srv  server_run_i: model loaded
+0.13.703.342 I srv  server_on_li: listening on http://127.0.0.1:9931
+0.15.205.890 I slot       select: id  0 | task -1 | selected slot by LRU, n_tokens = 0, t_last = -1
+glimmer mmproj: prepare step draft_released pos_max=-1 state_bytes=0
+glimmer mmproj: prepare step fq4_buffers_evicted bytes=1313758608
+glimmer mmproj: evicted 1252.9 MiB free_mib=2818.9 needed_mib=2783 ok=1
+glimmer mmproj: loading GPU projector...
+glimmer mmproj: GPU projector load ok
+3.51.124.157 W load: setting token '<|message|>' (200023) attribute to USER_DEFINED (16), old attributes: 8
+3.51.126.994 W load: setting token '<|start|>' (200022) attribute to USER_DEFINED (16), old attributes: 8
+glimmer mmproj: restored target+draft residency free_mib=92.9
+glimmer mmproj: prepare step draft_released pos_max=-1 state_bytes=0
+glimmer mmproj: prepare step fq4_buffers_evicted bytes=1510738933
+glimmer mmproj: evicted 1440.8 MiB free_mib=3012.9 needed_mib=2983 ok=1
+glimmer mmproj: loading GPU projector...
+glimmer mmproj: GPU projector load ok
+3.54.772.502 W load: setting token '<|message|>' (200023) attribute to USER_DEFINED (16), old attributes: 8
+3.54.775.991 W load: setting token '<|start|>' (200022) attribute to USER_DEFINED (16), old attributes: 8
+glimmer mmproj: restored target+draft residency free_mib=86.9
+glimmer mmproj: prepare step draft_released pos_max=-1 state_bytes=0
+glimmer mmproj: prepare step fq4_buffers_evicted bytes=1313758608
+glimmer mmproj: evicted 1252.9 MiB free_mib=2810.9 needed_mib=2783 ok=1
+glimmer mmproj: loading GPU projector...
+glimmer mmproj: GPU projector load ok
+3.58.010.186 W load: setting token '<|message|>' (200023) attribute to USER_DEFINED (16), old attributes: 8
+3.58.013.053 W load: setting token '<|start|>' (200022) attribute to USER_DEFINED (16), old attributes: 8
+glimmer mmproj: restored target+draft residency free_mib=86.9
+glimmer mmproj: prepare step draft_released pos_max=-1 state_bytes=0
+glimmer mmproj: prepare step fq4_buffers_evicted bytes=1313758608
+glimmer mmproj: evicted 1252.9 MiB free_mib=2810.9 needed_mib=2783 ok=1
+glimmer mmproj: loading GPU projector...
+glimmer mmproj: GPU projector load ok
+3.59.962.704 W load: setting token '<|message|>' (200023) attribute to USER_DEFINED (16), old attributes: 8
+3.59.965.672 W load: setting token '<|start|>' (200022) attribute to USER_DEFINED (16), old attributes: 8
+glimmer mmproj: restored target+draft residency free_mib=86.9
+glimmer mmproj: prepare step draft_released pos_max=-1 state_bytes=0
+glimmer mmproj: prepare step fq4_buffers_evicted bytes=1510738933
+glimmer mmproj: evicted 1440.8 MiB free_mib=3006.9 needed_mib=2983 ok=1
+glimmer mmproj: loading GPU projector...
+glimmer mmproj: GPU projector load ok
+4.02.571.600 W load: setting token '<|message|>' (200023) attribute to USER_DEFINED (16), old attributes: 8
+4.02.574.460 W load: setting token '<|start|>' (200022) attribute to USER_DEFINED (16), old attributes: 8
+glimmer mmproj: restored target+draft residency free_mib=86.9
+glimmer mmproj: prepare step draft_released pos_max=-1 state_bytes=0
+glimmer mmproj: prepare step fq4_buffers_evicted bytes=1313758608
+glimmer mmproj: evicted 1252.9 MiB free_mib=2810.9 needed_mib=2783 ok=1
+glimmer mmproj: loading GPU projector...
+glimmer mmproj: GPU projector load ok
+4.05.716.168 W load: setting token '<|message|>' (200023) attribute to USER_DEFINED (16), old attributes: 8
+4.05.719.001 W load: setting token '<|start|>' (200022) attribute to USER_DEFINED (16), old attributes: 8
+glimmer mmproj: restored target+draft residency free_mib=86.9
+glimmer mmproj: prepare step draft_released pos_max=-1 state_bytes=0
+glimmer mmproj: prepare step fq4_buffers_evicted bytes=1313758608
+glimmer mmproj: evicted 1252.9 MiB free_mib=2810.9 needed_mib=2783 ok=1
+glimmer mmproj: loading GPU projector...
+glimmer mmproj: GPU projector load ok
+4.07.612.499 W load: setting token '<|message|>' (200023) attribute to USER_DEFINED (16), old attributes: 8
+4.07.615.339 W load: setting token '<|start|>' (200022) attribute to USER_DEFINED (16), old attributes: 8
+glimmer mmproj: restored target+draft residency free_mib=86.9
+glimmer mmproj: prepare step draft_released pos_max=-1 state_bytes=0
+glimmer mmproj: prepare step fq4_buffers_evicted bytes=1510738933
+glimmer mmproj: evicted 1440.8 MiB free_mib=3006.9 needed_mib=2983 ok=1
+glimmer mmproj: loading GPU projector...
+glimmer mmproj: GPU projector load ok
+4.10.261.666 W load: setting token '<|message|>' (200023) attribute to USER_DEFINED (16), old attributes: 8
+4.10.265.057 W load: setting token '<|start|>' (200022) attribute to USER_DEFINED (16), old attributes: 8
+glimmer mmproj: restored target+draft residency free_mib=86.9
+glimmer mmproj: prepare step draft_released pos_max=-1 state_bytes=0
+glimmer mmproj: prepare step fq4_buffers_evicted bytes=1313758608
+glimmer mmproj: evicted 1252.9 MiB free_mib=2810.9 needed_mib=2783 ok=1
+glimmer mmproj: loading GPU projector...
+glimmer mmproj: GPU projector load ok
+4.13.458.473 W load: setting token '<|message|>' (200023) attribute to USER_DEFINED (16), old attributes: 8
+4.13.461.463 W load: setting token '<|start|>' (200022) attribute to USER_DEFINED (16), old attributes: 8
+glimmer mmproj: restored target+draft residency free_mib=86.9
+glimmer mmproj: prepare step draft_released pos_max=-1 state_bytes=0
+glimmer mmproj: prepare step fq4_buffers_evicted bytes=1313758608
+glimmer mmproj: evicted 1252.9 MiB free_mib=2810.9 needed_mib=2783 ok=1
+glimmer mmproj: loading GPU projector...
+glimmer mmproj: GPU projector load ok
+4.15.408.031 W load: setting token '<|message|>' (200023) attribute to USER_DEFINED (16), old attributes: 8
+4.15.411.026 W load: setting token '<|start|>' (200022) attribute to USER_DEFINED (16), old attributes: 8
+glimmer mmproj: restored target+draft residency free_mib=86.9
+glimmer mmproj: prepare step draft_released pos_max=-1 state_bytes=0
+glimmer mmproj: prepare step fq4_buffers_evicted bytes=1510738933
+glimmer mmproj: evicted 1440.8 MiB free_mib=3006.9 needed_mib=2983 ok=1
+glimmer mmproj: loading GPU projector...
+glimmer mmproj: GPU projector load ok
+4.18.088.912 W load: setting token '<|message|>' (200023) attribute to USER_DEFINED (16), old attributes: 8
+4.18.091.782 W load: setting token '<|start|>' (200022) attribute to USER_DEFINED (16), old attributes: 8
+glimmer mmproj: restored target+draft residency free_mib=86.9
+glimmer mmproj: prepare step draft_released pos_max=-1 state_bytes=0
+glimmer mmproj: prepare step fq4_buffers_evicted bytes=1313758608
+glimmer mmproj: evicted 1252.9 MiB free_mib=2810.9 needed_mib=2783 ok=1
+glimmer mmproj: loading GPU projector...
+glimmer mmproj: GPU projector load ok
+4.21.249.156 W load: setting token '<|message|>' (200023) attribute to USER_DEFINED (16), old attributes: 8
+4.21.252.315 W load: setting token '<|start|>' (200022) attribute to USER_DEFINED (16), old attributes: 8
+glimmer mmproj: restored target+draft residency free_mib=86.9
+glimmer mmproj: prepare step draft_released pos_max=-1 state_bytes=0
+glimmer mmproj: prepare step fq4_buffers_evicted bytes=1313758608
+glimmer mmproj: evicted 1252.9 MiB free_mib=2810.9 needed_mib=2783 ok=1
+glimmer mmproj: loading GPU projector...
+glimmer mmproj: GPU projector load ok
+4.23.175.555 W load: setting token '<|message|>' (200023) attribute to USER_DEFINED (16), old attributes: 8
+4.23.178.450 W load: setting token '<|start|>' (200022) attribute to USER_DEFINED (16), old attributes: 8
+glimmer mmproj: restored target+draft residency free_mib=86.9
+glimmer mmproj: prepare step draft_released pos_max=-1 state_bytes=0
+glimmer mmproj: prepare step fq4_buffers_evicted bytes=1510738933
+glimmer mmproj: evicted 1440.8 MiB free_mib=3006.9 needed_mib=2983 ok=1
+glimmer mmproj: loading GPU projector...
+glimmer mmproj: GPU projector load ok
+4.25.884.312 W load: setting token '<|message|>' (200023) attribute to USER_DEFINED (16), old attributes: 8
+4.25.888.103 W load: setting token '<|start|>' (200022) attribute to USER_DEFINED (16), old attributes: 8
+glimmer mmproj: restored target+draft residency free_mib=86.9
+glimmer mmproj: prepare step draft_released pos_max=-1 state_bytes=0
+glimmer mmproj: prepare step fq4_buffers_evicted bytes=1313758608
+glimmer mmproj: evicted 1252.9 MiB free_mib=2810.9 needed_mib=2783 ok=1
+glimmer mmproj: loading GPU projector...
+glimmer mmproj: GPU projector load ok
+4.29.508.322 W load: setting token '<|message|>' (200023) attribute to USER_DEFINED (16), old attributes: 8
+4.29.511.272 W load: setting token '<|start|>' (200022) attribute to USER_DEFINED (16), old attributes: 8
+glimmer mmproj: restored target+draft residency free_mib=86.9
+glimmer mmproj: prepare step draft_released pos_max=-1 state_bytes=0
+glimmer mmproj: prepare step fq4_buffers_evicted bytes=1313758608
+glimmer mmproj: evicted 1252.9 MiB free_mib=2810.9 needed_mib=2783 ok=1
+glimmer mmproj: loading GPU projector...
+glimmer mmproj: GPU projector load ok
+4.31.415.635 W load: setting token '<|message|>' (200023) attribute to USER_DEFINED (16), old attributes: 8
+4.31.418.805 W load: setting token '<|start|>' (200022) attribute to USER_DEFINED (16), old attributes: 8
+glimmer mmproj: restored target+draft residency free_mib=86.9
+glimmer mmproj: prepare step draft_released pos_max=-1 state_bytes=0
+glimmer mmproj: prepare step fq4_buffers_evicted bytes=1510738933
+glimmer mmproj: evicted 1440.8 MiB free_mib=3006.9 needed_mib=2983 ok=1
+glimmer mmproj: loading GPU projector...
+glimmer mmproj: GPU projector load ok
+4.34.024.575 W load: setting token '<|message|>' (200023) attribute to USER_DEFINED (16), old attributes: 8
+4.34.027.383 W load: setting token '<|start|>' (200022) attribute to USER_DEFINED (16), old attributes: 8
+glimmer mmproj: restored target+draft residency free_mib=86.9
+glimmer mmproj: prepare step draft_released pos_max=-1 state_bytes=0
+glimmer mmproj: prepare step fq4_buffers_evicted bytes=1313758608
+glimmer mmproj: evicted 1252.9 MiB free_mib=2810.9 needed_mib=2783 ok=1
+glimmer mmproj: loading GPU projector...
+glimmer mmproj: GPU projector load ok
+4.37.923.610 W load: setting token '<|message|>' (200023) attribute to USER_DEFINED (16), old attributes: 8
+4.37.926.542 W load: setting token '<|start|>' (200022) attribute to USER_DEFINED (16), old attributes: 8
+glimmer mmproj: restored target+draft residency free_mib=86.9
+glimmer mmproj: prepare step draft_released pos_max=-1 state_bytes=0
+glimmer mmproj: prepare step fq4_buffers_evicted bytes=1313758608
+glimmer mmproj: evicted 1252.9 MiB free_mib=2810.9 needed_mib=2783 ok=1
+glimmer mmproj: loading GPU projector...
+glimmer mmproj: GPU projector load ok
+4.40.049.938 W load: setting token '<|message|>' (200023) attribute to USER_DEFINED (16), old attributes: 8
+4.40.052.778 W load: setting token '<|start|>' (200022) attribute to USER_DEFINED (16), old attributes: 8
+glimmer mmproj: restored target+draft residency free_mib=86.9
+glimmer mmproj: prepare step draft_released pos_max=-1 state_bytes=0
+glimmer mmproj: prepare step fq4_buffers_evicted bytes=1510738933
+glimmer mmproj: evicted 1440.8 MiB free_mib=3006.9 needed_mib=2983 ok=1
+glimmer mmproj: loading GPU projector...
+glimmer mmproj: GPU projector load ok
+4.42.673.974 W load: setting token '<|message|>' (200023) attribute to USER_DEFINED (16), old attributes: 8
+4.42.676.826 W load: setting token '<|start|>' (200022) attribute to USER_DEFINED (16), old attributes: 8
+glimmer mmproj: restored target+draft residency free_mib=86.9
+glimmer mmproj: prepare step draft_released pos_max=-1 state_bytes=0
+glimmer mmproj: prepare step fq4_buffers_evicted bytes=1313758608
+glimmer mmproj: evicted 1252.9 MiB free_mib=2810.9 needed_mib=2783 ok=1
+glimmer mmproj: loading GPU projector...
+glimmer mmproj: GPU projector load ok
+4.46.206.328 W load: setting token '<|message|>' (200023) attribute to USER_DEFINED (16), old attributes: 8
+4.46.209.283 W load: setting token '<|start|>' (200022) attribute to USER_DEFINED (16), old attributes: 8
+glimmer mmproj: restored target+draft residency free_mib=86.9
+glimmer mmproj: prepare step draft_released pos_max=-1 state_bytes=0
+glimmer mmproj: prepare step fq4_buffers_evicted bytes=1313758608
+glimmer mmproj: evicted 1252.9 MiB free_mib=2810.9 needed_mib=2783 ok=1
+glimmer mmproj: loading GPU projector...
+glimmer mmproj: GPU projector load ok
+4.48.526.222 W load: setting token '<|message|>' (200023) attribute to USER_DEFINED (16), old attributes: 8
+4.48.531.336 W load: setting token '<|start|>' (200022) attribute to USER_DEFINED (16), old attributes: 8
+glimmer mmproj: restored target+draft residency free_mib=86.9
+glimmer mmproj: prepare step draft_released pos_max=-1 state_bytes=0
+glimmer mmproj: prepare step fq4_buffers_evicted bytes=1510738933
+glimmer mmproj: evicted 1440.8 MiB free_mib=3006.9 needed_mib=2983 ok=1
+glimmer mmproj: loading GPU projector...
+glimmer mmproj: GPU projector load ok
+4.51.259.478 W load: setting token '<|message|>' (200023) attribute to USER_DEFINED (16), old attributes: 8
+4.51.262.429 W load: setting token '<|start|>' (200022) attribute to USER_DEFINED (16), old attributes: 8
+glimmer mmproj: restored target+draft residency free_mib=86.9
+glimmer mmproj: prepare step draft_released pos_max=-1 state_bytes=0
+glimmer mmproj: prepare step fq4_buffers_evicted bytes=1313758608
+glimmer mmproj: evicted 1252.9 MiB free_mib=2810.9 needed_mib=2783 ok=1
+glimmer mmproj: loading GPU projector...
+glimmer mmproj: GPU projector load ok
+4.54.884.753 W load: setting token '<|message|>' (200023) attribute to USER_DEFINED (16), old attributes: 8
+4.54.887.642 W load: setting token '<|start|>' (200022) attribute to USER_DEFINED (16), old attributes: 8
+glimmer mmproj: restored target+draft residency free_mib=86.9
+glimmer mmproj: prepare step draft_released pos_max=-1 state_bytes=0
+glimmer mmproj: prepare step fq4_buffers_evicted bytes=1313758608
+glimmer mmproj: evicted 1252.9 MiB free_mib=2810.9 needed_mib=2783 ok=1
+glimmer mmproj: loading GPU projector...
+glimmer mmproj: GPU projector load ok
+4.56.854.623 W load: setting token '<|message|>' (200023) attribute to USER_DEFINED (16), old attributes: 8
+4.56.857.677 W load: setting token '<|start|>' (200022) attribute to USER_DEFINED (16), old attributes: 8
+glimmer mmproj: restored target+draft residency free_mib=86.9
+glimmer mmproj: prepare step draft_released pos_max=-1 state_bytes=0
+glimmer mmproj: prepare step fq4_buffers_evicted bytes=1510738933
+glimmer mmproj: evicted 1440.8 MiB free_mib=3006.9 needed_mib=2983 ok=1
+glimmer mmproj: loading GPU projector...
+glimmer mmproj: GPU projector load ok
+4.59.780.156 W load: setting token '<|message|>' (200023) attribute to USER_DEFINED (16), old attributes: 8
+4.59.783.064 W load: setting token '<|start|>' (200022) attribute to USER_DEFINED (16), old attributes: 8
+glimmer mmproj: restored target+draft residency free_mib=86.9
+glimmer mmproj: prepare step draft_released pos_max=-1 state_bytes=0
+glimmer mmproj: prepare step fq4_buffers_evicted bytes=1313758608
+glimmer mmproj: evicted 1252.9 MiB free_mib=2810.9 needed_mib=2783 ok=1
+glimmer mmproj: loading GPU projector...
+glimmer mmproj: GPU projector load ok
+5.03.204.973 W load: setting token '<|message|>' (200023) attribute to USER_DEFINED (16), old attributes: 8
+5.03.207.820 W load: setting token '<|start|>' (200022) attribute to USER_DEFINED (16), old attributes: 8
+glimmer mmproj: restored target+draft residency free_mib=86.9
+glimmer mmproj: prepare step draft_released pos_max=-1 state_bytes=0
+glimmer mmproj: prepare step fq4_buffers_evicted bytes=1313758608
+glimmer mmproj: evicted 1252.9 MiB free_mib=2810.9 needed_mib=2783 ok=1
+glimmer mmproj: loading GPU projector...
+glimmer mmproj: GPU projector load ok
+5.05.463.165 W load: setting token '<|message|>' (200023) attribute to USER_DEFINED (16), old attributes: 8
+5.05.466.137 W load: setting token '<|start|>' (200022) attribute to USER_DEFINED (16), old attributes: 8
+glimmer mmproj: restored target+draft residency free_mib=86.9
+glimmer mmproj: prepare step draft_released pos_max=-1 state_bytes=0
+glimmer mmproj: prepare step fq4_buffers_evicted bytes=1510738933
+glimmer mmproj: evicted 1440.8 MiB free_mib=3006.9 needed_mib=2983 ok=1
+glimmer mmproj: loading GPU projector...
+glimmer mmproj: GPU projector load ok
+5.08.410.602 W load: setting token '<|message|>' (200023) attribute to USER_DEFINED (16), old attributes: 8
+5.08.413.456 W load: setting token '<|start|>' (200022) attribute to USER_DEFINED (16), old attributes: 8
+glimmer mmproj: restored target+draft residency free_mib=86.9
+glimmer mmproj: prepare step draft_released pos_max=-1 state_bytes=0
+glimmer mmproj: prepare step fq4_buffers_evicted bytes=1313758608
+glimmer mmproj: evicted 1252.9 MiB free_mib=2810.9 needed_mib=2783 ok=1
+glimmer mmproj: loading GPU projector...
+glimmer mmproj: GPU projector load ok
+5.12.280.256 W load: setting token '<|message|>' (200023) attribute to USER_DEFINED (16), old attributes: 8
+5.12.283.480 W load: setting token '<|start|>' (200022) attribute to USER_DEFINED (16), old attributes: 8
+glimmer mmproj: restored target+draft residency free_mib=86.9
+glimmer mmproj: prepare step draft_released pos_max=-1 state_bytes=0
+glimmer mmproj: prepare step fq4_buffers_evicted bytes=1313758608
+glimmer mmproj: evicted 1252.9 MiB free_mib=2810.9 needed_mib=2783 ok=1
+glimmer mmproj: loading GPU projector...
+glimmer mmproj: GPU projector load ok
+5.14.240.017 W load: setting token '<|message|>' (200023) attribute to USER_DEFINED (16), old attributes: 8
+5.14.242.936 W load: setting token '<|start|>' (200022) attribute to USER_DEFINED (16), old attributes: 8
+glimmer mmproj: restored target+draft residency free_mib=86.9
+glimmer mmproj: prepare step draft_released pos_max=-1 state_bytes=0
+glimmer mmproj: prepare step fq4_buffers_evicted bytes=1510738933
+glimmer mmproj: evicted 1440.8 MiB free_mib=3006.9 needed_mib=2983 ok=1
+glimmer mmproj: loading GPU projector...
+glimmer mmproj: GPU projector load ok
+5.16.979.174 W load: setting token '<|message|>' (200023) attribute to USER_DEFINED (16), old attributes: 8
+5.16.982.419 W load: setting token '<|start|>' (200022) attribute to USER_DEFINED (16), old attributes: 8
+glimmer mmproj: restored target+draft residency free_mib=86.9
+glimmer mmproj: prepare step draft_released pos_max=-1 state_bytes=0
+glimmer mmproj: prepare step fq4_buffers_evicted bytes=1313758608
+glimmer mmproj: evicted 1252.9 MiB free_mib=2810.9 needed_mib=2783 ok=1
+glimmer mmproj: loading GPU projector...
+glimmer mmproj: GPU projector load ok
+5.20.762.914 W load: setting token '<|message|>' (200023) attribute to USER_DEFINED (16), old attributes: 8
+5.20.765.774 W load: setting token '<|start|>' (200022) attribute to USER_DEFINED (16), old attributes: 8
+glimmer mmproj: restored target+draft residency free_mib=86.9
+glimmer mmproj: prepare step draft_released pos_max=-1 state_bytes=0
+glimmer mmproj: prepare step fq4_buffers_evicted bytes=1313758608
+glimmer mmproj: evicted 1252.9 MiB free_mib=2810.9 needed_mib=2783 ok=1
+glimmer mmproj: loading GPU projector...
+glimmer mmproj: GPU projector load ok
+5.22.644.186 W load: setting token '<|message|>' (200023) attribute to USER_DEFINED (16), old attributes: 8
+5.22.647.053 W load: setting token '<|start|>' (200022) attribute to USER_DEFINED (16), old attributes: 8
+glimmer mmproj: restored target+draft residency free_mib=86.9
+glimmer mmproj: prepare step draft_released pos_max=-1 state_bytes=0
+glimmer mmproj: prepare step fq4_buffers_evicted bytes=1510738933
+glimmer mmproj: evicted 1440.8 MiB free_mib=3006.9 needed_mib=2983 ok=1
+glimmer mmproj: loading GPU projector...
+glimmer mmproj: GPU projector load ok
+5.25.245.783 W load: setting token '<|message|>' (200023) attribute to USER_DEFINED (16), old attributes: 8
+5.25.248.951 W load: setting token '<|start|>' (200022) attribute to USER_DEFINED (16), old attributes: 8
+glimmer mmproj: restored target+draft residency free_mib=86.9
+glimmer mmproj: prepare step draft_released pos_max=175301 state_bytes=4390232
+glimmer mmproj: prepare step fq4_buffers_evicted bytes=1313758608
+glimmer mmproj: evicted 1252.9 MiB free_mib=2810.9 needed_mib=2783 ok=1
+glimmer mmproj: loading GPU projector...
+glimmer mmproj: GPU projector load ok
+5.28.639.080 W load: setting token '<|message|>' (200023) attribute to USER_DEFINED (16), old attributes: 8
+5.28.641.954 W load: setting token '<|start|>' (200022) attribute to USER_DEFINED (16), old attributes: 8
+glimmer mmproj: restored target+draft residency free_mib=86.9
+glimmer mmproj: prepare step draft_released pos_max=175559 state_bytes=5882504
+glimmer mmproj: prepare step fq4_buffers_evicted bytes=1313758608
+glimmer mmproj: evicted 1252.9 MiB free_mib=2810.9 needed_mib=2783 ok=1
+glimmer mmproj: loading GPU projector...
+glimmer mmproj: GPU projector load ok
+5.30.937.888 W load: setting token '<|message|>' (200023) attribute to USER_DEFINED (16), old attributes: 8
+5.30.940.745 W load: setting token '<|start|>' (200022) attribute to USER_DEFINED (16), old attributes: 8
+glimmer mmproj: restored target+draft residency free_mib=86.9
+glimmer mmproj: prepare step draft_released pos_max=175559 state_bytes=5882504
+glimmer mmproj: prepare step fq4_buffers_evicted bytes=1510738933
+glimmer mmproj: evicted 1440.8 MiB free_mib=3006.9 needed_mib=2983 ok=1
+glimmer mmproj: loading GPU projector...
+glimmer mmproj: GPU projector load ok
+5.33.899.454 W load: setting token '<|message|>' (200023) attribute to USER_DEFINED (16), old attributes: 8
+5.33.902.385 W load: setting token '<|start|>' (200022) attribute to USER_DEFINED (16), old attributes: 8
+glimmer mmproj: restored target+draft residency free_mib=86.9
+glimmer: mode=da2 pp=176591 cached=0 pp_ms=320497.32 emitted=128 rounds=37 commit=3.459 proposal_ms/rd=15.544 verify_ms/rd=90.082 decode_ms=4100.47 free_mib=68.94
+5.39.825.790 I slot print_timing: id  0 | task 0 | prompt eval time =  320497.32 ms / 176591 tokens (    1.81 ms per token,   550.99 tokens per second)
+5.39.825.794 I slot print_timing: id  0 | task 0 |        eval time =    4100.47 ms /   128 tokens (   32.29 ms per token,    30.97 tokens per second)
+5.39.825.795 I slot print_timing: id  0 | task 0 |       total time =  324597.79 ms / 176719 tokens
+5.39.825.797 I slot print_timing: id  0 | task 0 |    graphs reused =          0
+5.39.825.797 I slot print_timing: id  0 | task 0 |   graph reallocs =          0    /     0        (same size) / (changed size)
+5.39.825.799 I slot print_timing: id  0 | task 0 | draft acceptance = 0.25069 (   91 accepted /   363 generated), mean len =  3.46
+5.39.832.693 I slot      release: id  0 | task 0 | stop processing: n_tokens = 176591, truncated = 0
+5.39.903.884 I srv    operator(): operator(): cleaning up before exit...
+mt_codec(12b) avg_bits/triple=7.3420 mag_bpw=2.4473 (+sign=3.4473)
+codec=MT12 tensors=417 tested=0 raw=13668475392 stored=10076652160 (linear 8616334720 + ev 1460317440) bpw=3.041026 norms=5617664 resident_mib=9615.212
+mt_payload_max=665 min_length=5
+arena_mib=8248.714 packed_device_mib=8217.177 arena_slack_mib=31.537 pinned_mib=1827.381 stage_mib=47.490 dma_slots=4 use_zv=1 total_bpw=3.178591
+basin_est gpu_hot_mib=104.00 gpu_index_mib=117.91 gpu_meta_mib=7.68 gpu_total_mib=229.59 host_pinned_mib=3563.62 max_blocks=66048
+basin layers=13 host_bits=4 hot=8192 capacity=1056768 index=sphere4
+dflash ngl=6 device_features=1 draft_ctx=2304 draft_kv=q4_0
+dflash ngl=6 device_features=1 draft_ctx=2304 draft_kv=q4_0
+dflash ngl=6 device_features=1 draft_ctx=2304 draft_kv=q4_0
+dflash ngl=6 device_features=1 draft_ctx=2304 draft_kv=q4_0
+dflash ngl=6 device_features=1 draft_ctx=2304 draft_kv=q4_0
+dflash ngl=6 device_features=1 draft_ctx=2304 draft_kv=q4_0
+dflash ngl=6 device_features=1 draft_ctx=2304 draft_kv=q4_0
+dflash ngl=6 device_features=1 draft_ctx=2304 draft_kv=q4_0
+dflash ngl=6 device_features=1 draft_ctx=2304 draft_kv=q4_0
+dflash ngl=6 device_features=1 draft_ctx=2304 draft_kv=q4_0
+dflash ngl=6 device_features=1 draft_ctx=2304 draft_kv=q4_0
+dflash ngl=6 device_features=1 draft_ctx=2304 draft_kv=q4_0
+dflash ngl=6 device_features=1 draft_ctx=2304 draft_kv=q4_0
+dflash ngl=6 device_features=1 draft_ctx=2304 draft_kv=q4_0
+dflash ngl=6 device_features=1 draft_ctx=2304 draft_kv=q4_0
+dflash ngl=6 device_features=1 draft_ctx=2304 draft_kv=q4_0
+dflash ngl=6 device_features=1 draft_ctx=2304 draft_kv=q4_0
+dflash ngl=6 device_features=1 draft_ctx=2304 draft_kv=q4_0
+dflash ngl=6 device_features=1 draft_ctx=2304 draft_kv=q4_0
+dflash ngl=6 device_features=1 draft_ctx=2304 draft_kv=q4_0
+dflash ngl=6 device_features=1 draft_ctx=2304 draft_kv=q4_0
+dflash ngl=6 device_features=1 draft_ctx=2304 draft_kv=q4_0
+dflash ngl=6 device_features=1 draft_ctx=2304 draft_kv=q4_0
+dflash ngl=6 device_features=1 draft_ctx=2304 draft_kv=q4_0
+dflash ngl=6 device_features=1 draft_ctx=2304 draft_kv=q4_0
+dflash ngl=6 device_features=1 draft_ctx=2304 draft_kv=q4_0
+dflash ngl=6 device_features=1 draft_ctx=2304 draft_kv=q4_0
+dflash ngl=6 device_features=1 draft_ctx=2304 draft_kv=q4_0
+dflash ngl=6 device_features=1 draft_ctx=2304 draft_kv=q4_0
+dflash ngl=6 device_features=1 draft_ctx=2304 draft_kv=q4_0
+dflash ngl=6 device_features=1 draft_ctx=2304 draft_kv=q4_0
+dflash ngl=6 device_features=1 draft_ctx=2304 draft_kv=q4_0
+dflash ngl=6 device_features=1 draft_ctx=2304 draft_kv=q4_0
+dflash ngl=6 device_features=1 draft_ctx=2304 draft_kv=q4_0
+dflash ngl=6 device_features=1 draft_ctx=2304 draft_kv=q4_0
+dflash ngl=6 device_features=1 draft_ctx=2304 draft_kv=q4_0
+dflash ngl=6 device_features=1 draft_ctx=2304 draft_kv=q4_0
+dflash ngl=6 device_features=1 draft_ctx=2304 draft_kv=q4_0
+dflash ngl=6 device_features=1 draft_ctx=2304 draft_kv=q4_0

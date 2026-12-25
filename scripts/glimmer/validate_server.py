@@ -1,6 +1,7 @@
 """Exercise a running one-slot Glimmer server. No models or output files are created."""
 
 import argparse
+import hashlib
 import json
 import time
 import urllib.request
@@ -21,12 +22,16 @@ def main():
     parser.add_argument('--long', action='store_true', help='also populate a 32K prompt with a passkey')
     parser.add_argument('--agent', action='store_true', help='check live continuation reuse and disconnect recovery on the agent profile')
     parser.add_argument('--tokens', choices=[64, 128], default=64, type=int)
+    parser.add_argument('--populated', nargs='+', type=int, help='only run cold and repeated completions at these actual prompt lengths')
+    parser.add_argument('--task', choices=SUFFIX, default='code', help='completion for --populated')
     args = parser.parse_args()
+    if args.populated and any(n < 128 or n > 1048576 for n in args.populated):
+        parser.error('populated lengths must be in 128..1048576')
 
     def request(path, body=None):
         data = json.dumps(body).encode() if body is not None else None
         req = urllib.request.Request(args.url + path, data, {'Content-Type': 'application/json'})
-        return urllib.request.urlopen(req, timeout=150)
+        return urllib.request.urlopen(req, timeout=2400 if args.populated else 150)
 
     def api(path, body=None):
         with request(path, body) as response:
@@ -55,6 +60,18 @@ def main():
 
     assert api('/health')['status'] == 'ok'
     model = api('/v1/models')['data'][0]['id']
+    if args.populated:
+        for n in args.populated:
+            first = run(n, args.task, args.tokens)
+            assert first['timings']['cache_n'] == 0, 'start with an empty slot or an unrelated prompt'
+            repeat = run(n, args.task, args.tokens)
+            assert repeat['timings']['cache_n'] == n and repeat['tokens'] == first['tokens']
+            if args.task == 'key':
+                assert '724913' in first['content']
+            digest = hashlib.sha256(json.dumps(first['tokens']).encode()).hexdigest()
+            print(f'populated={n} emitted={len(first["tokens"])} sha256={digest}', flush=True)
+        return
+
     run(128, 'qa', 8)
     results = [run(128, task, args.tokens)['timings'] for task in ('code', 'math', 'qa')]
     seconds = sum(r['predicted_ms'] for r in results) / 1000

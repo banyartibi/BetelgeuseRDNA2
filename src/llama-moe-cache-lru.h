@@ -33,6 +33,15 @@ struct moe_cache_lru {
     std::vector<int64_t> last_use; // [n_layer*n_expert]
     std::vector<int64_t> clock;    // [n_layer]
 
+    // prefill seeding (opt-in): experts selected repeatedly by prefill plans
+    // keep an age-discounted retention bonus until seed_until (layer clock)
+    bool              seed_protect   = false;
+    int64_t           seed_window    = 2048; // tokens of decode-side grace after a prefill plan
+    int32_t           seed_min_count = 2;    // prefill plans (ubatches) an expert must appear in
+    int64_t           seed_age_div   = 2;    // effective-age divisor while seeded
+    std::vector<int64_t> seed_until;         // [n_layer*n_expert], -1 = unseeded
+    std::vector<int32_t> pf_count;           // [n_layer*n_expert] prefill-appearance count
+
     std::vector<uint32_t> seen; // [n_expert] seen[e] == seen_gen if selected in current plan()
     uint32_t seen_gen = 0;
     std::vector<int32_t>  uniq;
@@ -61,6 +70,8 @@ struct moe_cache_lru {
         list_of.assign(n_slots, 0);
         crf.assign((size_t) n_layer*n_expert, 0.0f);
         last_use.assign((size_t) n_layer*n_expert, -1);
+        seed_until.assign((size_t) n_layer*n_expert, -1);
+        pf_count.assign((size_t) n_layer*n_expert, 0);
         clock.assign(n_layer, 0);
         seen.assign(n_expert, 0);
     }
@@ -176,6 +187,19 @@ struct moe_cache_lru {
         return -1;
     }
 
+    bool seed_active_now = false; // true only while planning a decode ubatch
+
+    int64_t eff_age(int32_t key) const {
+        int64_t age = clock[key_layer(key)] - last_use[key];
+        if (seed_active_now && clock[key_layer(key)] < seed_until[key]) {
+            age /= seed_age_div;
+        }
+        return age;
+    }
+
+    // Optional short-lived replicas. The pager still owns the backing copy.
+    std::vector<int32_t> recyclable;
+
     int32_t victim(int32_t il) const {
         int32_t res = -1;
         double res_score = -1.0;
@@ -188,7 +212,7 @@ struct moe_cache_lru {
             if (key < 0) {
                 return s;
             }
-            const int64_t age   = clock[key_layer(key)] - last_use[key];
+            const int64_t age   = eff_age(key);
             const double  score = std::ldexp((double) age, -c);
             if (score > res_score) {
                 res       = s;
@@ -209,6 +233,7 @@ struct moe_cache_lru {
     template <typename F>
     bool plan(int32_t il, const int32_t * ids, size_t n_ids, int64_t n_tokens, int32_t n_used, int32_t n_zero, F && n_cpu,
             std::vector<fill> & fills, std::vector<fill> & cpu, size_t & n_hit) {
+        seed_active_now = seed_protect && n_tokens == 1;
         fills.clear();
         cpu.clear();
         n_hit = 0;
@@ -226,6 +251,7 @@ struct moe_cache_lru {
             }
         }
         if (uniq.size() > (size_t) n_slots) {
+            seed_active_now = false;
             return false;
         }
 
@@ -236,6 +262,11 @@ struct moe_cache_lru {
         for (int32_t e : uniq) {
             const int32_t key = make_key(il, e);
             use(il, key);
+            if (seed_protect && n_tokens > 1) {
+                if (++pf_count[key] >= seed_min_count) {
+                    seed_until[key] = clock[il] + n_tokens + seed_window;
+                }
+            }
             if (slots[e] < n_slots) {
                 if (slots[e] >= fixed) {
                     move(slots[e], class_of(key));
@@ -249,6 +280,7 @@ struct moe_cache_lru {
 
         const int32_t dyn_cap = n_slots - fixed;
         if (n_zero == 0 && n_dyn_hits + misses.size() > (size_t) dyn_cap) {
+            seed_active_now = false;
             return false;
         }
 
@@ -295,13 +327,25 @@ struct moe_cache_lru {
         }
 
         if (n_dyn_hits + misses.size() > (size_t) dyn_cap) {
+            seed_active_now = false;
             return false;
         }
 
         std::sort(misses.begin(), misses.end());
         GGML_ASSERT(n_dyn_hits + misses.size() <= (size_t) dyn_cap);
         for (int32_t e : misses) {
-            const int32_t s = victim(il);
+            int32_t s = -1;
+            while (n_tokens == 1 && !recyclable.empty()) {
+                const int32_t slot = recyclable.back();
+                recyclable.pop_back();
+                if (slot >= fixed && slot < n_slots && !is_selected(il, key_of[slot])) {
+                    s = slot;
+                    break;
+                }
+            }
+            if (s < 0) {
+                s = victim(il);
+            }
             if (key_of[s] >= 0) {
                 slot_map[key_layer(key_of[s])][key_expert(key_of[s])] = empty;
             } else {
@@ -314,6 +358,7 @@ struct moe_cache_lru {
             fills.push_back({ e, s });
         }
         clock[il] += n_tokens;
+        seed_active_now = false;
         return true;
     }
 
@@ -342,7 +387,7 @@ struct moe_cache_lru {
                 continue;
             }
             const int32_t key = key_of[cand_s];
-            const int64_t age = clock[key_layer(key)] - last_use[key];
+            const int64_t age = eff_age(key);
             const double score = std::ldexp((double) age, -c);
             if (score > res_score) {
                 res = cand_s;

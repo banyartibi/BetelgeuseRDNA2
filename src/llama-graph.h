@@ -25,6 +25,7 @@ struct llama_prec_policy;
 struct llama_hadamard;
 
 class llama_moe_cache;
+class llama_nemo_bf16win;
 struct llama_weight_scales;
 
 struct llama_memory_context_i;
@@ -937,6 +938,8 @@ struct llm_graph_params {
     int32_t moe_n_layer = 0;
     const std::unordered_map<const ggml_tensor *, ggml_tensor *> * prefill_stage_map = nullptr;
     bool verify = false;
+    // packed BF16 window copies of dense nemochonk weights (nullptr when disabled)
+    const llama_nemo_bf16win * nemo_bf16win = nullptr;
 
     // return true if the "other" params would result in a graph with the same topology as with the current params
     //   having the same topology allows us to reuse the graph in some cases
@@ -1202,6 +1205,7 @@ struct llm_graph_context {
     const llama_memory_context_i * mctx;
     const llama_cross            * cross;
     const llama_moe_cache        * moe_cache;
+    const llama_nemo_bf16win     * nemo_bf16win;
     const std::unordered_map<const ggml_tensor *, ggml_tensor *> * prefill_stage_map;
 
     const llama_hadamard * hdmd;
@@ -1339,7 +1343,8 @@ struct llm_graph_context {
              ggml_tensor * lookahead_in = nullptr,
              ggml_tensor * slot_ids_in = nullptr,
              ggml_tensor * weights_in = nullptr,
-             ggml_tensor * shared_overlap_in = nullptr) const;
+             ggml_tensor * shared_overlap_in = nullptr,
+            const std::function<ggml_tensor *()> & build_overlap = {}) const;
 
     ggml_tensor * build_moe_ffn(
              ggml_tensor * cur,
@@ -1368,7 +1373,8 @@ struct llm_graph_context {
              ggml_tensor * lookahead_in = nullptr,
              ggml_tensor * slot_ids_in = nullptr,
              ggml_tensor * weights_in = nullptr,
-             ggml_tensor * shared_overlap_in = nullptr) const;
+             ggml_tensor * shared_overlap_in = nullptr,
+            const std::function<ggml_tensor *()> & build_overlap = {}) const;
 
     //
     // inputs
@@ -1447,7 +1453,8 @@ struct llm_graph_context {
             ggml_tensor * sinks, // [n_head_q]
             ggml_tensor * v_mla, // [n_embd_head_v_mla, n_embd_head_v, n_head_v] // TODO: remove
                   float   kq_scale,
-                    int   il) const;
+                    int   il,
+            ggml_tensor * mask = nullptr) const;
 
     llm_graph_input_attn_k  * build_attn_inp_k() const;
 

@@ -36,7 +36,8 @@ __global__ void verify_mm(const uint4 * panel, const half2 * meta, const activat
 #pragma unroll
                 for (int i = 0; i < 4; ++i) {
                     float2 ds = __half22float2(x[min(first + 2*c + i%2, batch - 1)*kg*8].ds);
-                    partial[j][i] += ds.x * d[i] + mo[i/2].y * ds.y;
+                    // GEMV rounds the scaled integer dot before adding the fractional offset.
+                    partial[j][i] += __fmaf_rn(mo[i/2].y, ds.y, __fmul_rn(ds.x, float(d[i])));
                 }
             }
         }

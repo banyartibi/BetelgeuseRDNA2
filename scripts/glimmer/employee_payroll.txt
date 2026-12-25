@@ -1,0 +1,11 @@
+Task: Create a complete, single-file Java 8 program (without using external libraries like Lombok, Jackson, or Java 14+ records) that models a strict Enterprise HR Data Transfer Object (DTO) system.
+
+Requirements:
+1. Create a public class named EmployeePayrollRecord.
+2. Include 15 private fields: employeeId (String), firstName (String), lastName (String), email (String), department (String), jobTitle (String), hireDate (String), baseSalary (double), bonusAmount (double), taxRate (double), hoursWorked (int), overtimeHours (int), isActive (boolean), managerId (String), and costCenterCode (String).
+3. Write an explicit public no-arg constructor and a full 15-argument constructor.
+4. Write explicit public getter and setter methods for all 15 fields (30 methods total). Inside every single setter, include a basic null or negative-number validation check that throws an IllegalArgumentException.
+5. Manually override equals(Object o), hashCode(), and toString() to explicitly check and include all 15 fields.
+6. Create a main method that instantiates two identical EmployeePayrollRecord objects, tests the validation on 3 different setters using try-catch blocks, and prints the results of .equals() and .toString().
+
+Strict Rule: Write out every single line of code completely. Do not abbreviate, summarize, or use comments like // TODO or // add remaining getters/setters here.

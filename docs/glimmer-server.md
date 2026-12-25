@@ -55,11 +55,16 @@ binaries emitted in `build-glimmer-rc1/bin/` are `bel-server`, `bel-cli`, and `b
 | `--glimmer-basin BITS` | Cold BasinKV bit width: `4` (WHT4) or `8` (INT8, default > 4096) | `BEL_GLIMMER_BASIN` |
 | `--glimmer-ngram` / `--no-glimmer-ngram` | Optional code n-gram lookup before DFlash (`agent` only) | `BEL_GLIMMER_NGRAM` |
 | `--glimmer-trace` / `--no-glimmer-trace` | Log per-round timing/phase counters to stderr (no prompt text) | `BEL_GLIMMER_TRACE` |
+| `--mmproj PATH` | Image projector GGUF (not with `--glimmer-mode solo`) | none |
 
 Explicit CLI flags always override legacy environment variables (a warning is logged). Paths
 containing spaces are supported verbatim; quote them in your shell. Incompatible combinations
 (for example `--glimmer-mode agent --glimmer-basin 4`, `--glimmer-mode base --glimmer-draft ...`,
 or Glimmer options without `--glimmer-mode`) fail immediately at startup.
+
+### Images
+
+`--mmproj PATH` loads the Muse Glimmer 1.5 image projector and enables `image_url` parts in chat requests. By default the projector runs on the GPU and startup requires 11600 MiB + the projector file size + 1024 MiB free. Use `--no-mmproj-offload` to run it on the CPU, which is much slower but needs no extra GPU memory. `--image-max-tokens` limits the tokens used for each image. The prompt cache compares image content, so follow-up questions about the same image do not encode it again.
 
 ## Launch commands
 
@@ -156,7 +161,7 @@ python3 scripts/glimmer/validate_server.py --agent --tokens 64
 - Use the specified mixed-precision drafts, not the original FQ4 assistant. The engine refuses other file sizes and FQ4 draft projections to avoid the large cuBLAS dequantization allocation. Do not also pass generic speculative flags. The profile owns layer placement, KV formats, batches and graph workspace. Use trusted local weights and leave research environment overrides unset.
 - DMA4 and BasinKV use the existing non-capturable custom-op dispatch markers. There is no process-wide CUDA graph disable. Grouped prefill, compressed GEMV and ZipVerify reuse the G02E-G06 kernel headers. `da2` selects 7 or 15 proposals via cumulative confidence; `da` measures verification costs. Each accepted token must match the target sampler. Failed suffixes are removed from target KV before committed rows update BasinKV and the assistant.
 - One active sequence. Requests beyond capacity are rejected or capped to remaining space, not shifted. Cancellation is polled between prefill chunks and verification rounds. A single in-memory prompt checkpoint can be restored for matching or extending prompts; unrelated prefixes reset all tiers. Exact repeats needing a fresh host sample are recomputed. This is not a general multi-prefix or disk KV cache.
-- Native KV through 4096 positions. Above 4096, 13 global layers use async BasinKV (INT8 by default, WHT4 with `--glimmer-basin 4`). SoloSpec opens the provisional mask only for draft queries and commits only verified causal rows. Budget checks are conservative startup checks, not an OOM recovery system. No multimodal, embeddings, arbitrary LoRA, logprobs, user grammars or JSON schema mode. Tool-call grammar uses the common target sampler.
+- Native KV through 4096 positions. Above 4096, 13 global layers use async BasinKV (INT8 by default, WHT4 with `--glimmer-basin 4`). SoloSpec opens the provisional mask only for draft queries and commits only verified causal rows. Budget checks are conservative startup checks, not an OOM recovery system. Images need `--mmproj` (see [Images](#images)); no audio or video, embeddings, arbitrary LoRA, logprobs, user grammars or JSON schema mode. Tool-call grammar uses the common target sampler.
 
 ## Agent profile and round telemetry
 
@@ -222,3 +227,7 @@ RTX 3060 SM86, i5-12400, 16 GiB. Single local runs, not a distribution. `/comple
 - At 32,768 populated tokens, 262144 capacity with `mix` reached 900.71 pp/s, retrieved 724913 and repeated the answer with all 32768 prompt tokens cached. Full capacity with `43224` reached 757.31 pp/s on a fresh 32768-token coding request, 149.05 API decode tok/s (64 tokens, 16 commits/round) and 152.83 on repeat. Cold HTTP wall time 43.703 s, cached 0.436 s. 6917.62 MiB pinned KV, 229.59 MiB GPU KV, 1827.38 MiB pinned weights, 47.49 MiB staging. Peak RSS 10370 MiB, minimum MemAvailable 4252 MiB, 11663 MiB NVML used and 247 MiB free. NVML excludes driver-reserved memory; 12288 minus free is 12041 MiB. Measurements sampled approximately every 250 ms. No 1M server population claim: the [original G06 report](../research/glimmer/g06/REPORT.md) remains the full-population evidence.
 - Greedy code/math/QA matched ordinary 192/192 at 64 outputs. The 128-token prose run reproduced the G06 mismatch at zero-based index 86 (4089 vs 21853). Switching the batch-one projection kernel to ZipVerify throughout, including final prefill projections, moved the first mismatch to index 39, not a fix; removed. This ablation does not isolate attention, activation quantization or accumulation order. Use `base` for ordinary decoding; do not assume universal speculative equivalence.
 - Verified health, model listing, SSE, non-streaming reasoning and content, tool calls, sampled-to-greedy transitions, disconnect cancellation and next request, a repeated prompt crossing 2048, prefix extension, and capping a 4090-token prompt to six output tokens at 4096. A 4096-token prompt returned HTTP 400. Server components passed 64 tests, 281 assertions. No Windows or full cross-architecture model sweep.
+
+### Local verification research (not a release)
+
+See [G07](../research/glimmer/g07/REPORT.md) for the teacher replay, matched reasoning/story prompts and populated-context regression commands, and [G09](../research/glimmer/g09/REPORT.md) for the final v0.10.2 BasinKV isolation, FFN `SPLITS=1`, exact-size promotion, and `4K -> 524K` `mix:512` scaling results. For reference output use `--glimmer-mode base` with a fresh prompt. For experimental ordered verification on SM86 (`-c 4096`, `da2`, or row-0 parity under BasinKV), set both `G04_ZV_ORDERED=1` and `GGML_CUDA_EXPERIMENTAL_FATTN_CANONICAL_ROWS=1` before starting the server. These are opt-in diagnostics, not a general guarantee of output equality. Native Q4 KV probes matched all ordinary logits, and BasinKV F16 row-0 matched bit-exact (`max_abs=0.0`); multi-row BasinKV still differs because `submit_lookahead_f32` refreshes sparse blocks per ordinary step. Leave both unset for the normal agent profile.
