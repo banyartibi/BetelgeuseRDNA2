@@ -69,6 +69,7 @@ cmake -S . -B build-rocm7 -G Ninja -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_PREFIX_PATH="$R" -DROCM_PATH="$R" \
   -DCMAKE_HIP_FLAGS="--rocm-path=$R -isystem $R/include" \
   -DCMAKE_CXX_FLAGS="-isystem $R/include" -DCMAKE_C_FLAGS="-isystem $R/include" \
+  -DCMAKE_BUILD_RPATH="$R/lib" \
   -DBEL_GLIMMER_BASINKV="$HOME/basinkv"
 cmake --build build-rocm7 -j"$(nproc)" --target bel-server bel-cli test-glimmer-kernels bench-glimmer-kernels
 ```
@@ -76,7 +77,9 @@ cmake --build build-rocm7 -j"$(nproc)" --target bel-server bel-cli test-glimmer-
 The `--rocm-path` / `-isystem $R/include` flags matter when the distribution also ships HIP
 headers in `/usr/include` (Debian/Ubuntu `hipcc`, `libhipblas-dev`, ...): without them clang
 picks up the older system headers first and fails with errors about `__AMDGCN_WAVEFRONT_SIZE`.
-The binaries get an RUNPATH into `$R/lib`, so no `LD_LIBRARY_PATH` is needed at run time. If
+`CMAKE_BUILD_RPATH` makes every library look in `$R/lib` first. Without it `libggml-hip.so` picks up
+the distribution's hipBLAS and rocBLAS, and those load a second, older HIP runtime. To check:
+`ldd build-rocm7/bin/bel-server | grep -E "blas|amdhip"` must only show paths under `$R/lib`. If
 `rocm-sdk path` is not available in your wheel version, use
 `~/rocm7-venv/lib/python3.*/site-packages/_rocm_sdk_devel`.
 
