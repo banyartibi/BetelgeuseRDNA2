@@ -168,8 +168,24 @@ profiles: rounding differences flip int8 activation codes, and from there the co
 
 `bench-glimmer-kernels` times the kernels without a model.
 
+## Keeping a session across a restart
+
+Start the server with `--slot-save-path DIR` (the directory must exist), then:
+
+```bash
+curl -X POST 'http://127.0.0.1:8080/slots/0?action=save'    -H 'Content-Type: application/json' -d '{"filename": "work.bin"}'
+curl -X POST 'http://127.0.0.1:8080/slots/0?action=restore' -H 'Content-Type: application/json' -d '{"filename": "work.bin"}'
+```
+
+Restore needs the same `-c` as the save. Measured in `da2` mode with 524288 context: a 12087-token
+prompt took 114 MiB and 67 ms to save. After a server restart it was back in 80 ms, and the next
+question processed 24 new tokens instead of the whole prompt.
+
 ## Known limitations / next steps
 
+* Image input (`--mmproj`) compiles but was never run on RDNA. The projector counts against the VRAM budget.
+* The IQ3_XXS target is rejected at startup: its kernels are not ported.
+* NemoChonk's GPU kernels and pager are CUDA only.
 * Physical ceilings for this ~26.5 B-parameter dense model on an RX 6800 XT: prefill needs about
   53 GOP per token and dp4a peaks at 82 TOPS at the clock the power limit allows, so ~1500 tok/s
   would need 100 % utilization with nothing but matrix math. The GEMM itself reaches ~57 TOPS.
